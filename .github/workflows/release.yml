@@ -1,0 +1,136 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            arch: x86_64
+            output: VDC.AppImage
+            asset: VDC-x86_64.AppImage
+          - platform: linux
+            arch: aarch64
+            output: VDC.AppImage
+            asset: VDC-aarch64.AppImage
+          - platform: windows
+            arch: x86_64
+            output: VDC-Setup.exe
+            asset: VDC-Setup.exe
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: '1'
+      GI_TYPELIB_PATH: /usr/local/lib/girepository-1.0
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vdc
+          persist-credentials: false
+
+      - name: Check release version
+        if: github.ref_type == 'tag'
+        working-directory: vdc
+        run: |
+          version=$(jq -r .version sqgipkg.json)
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match sqgipkg.json version $version"
+            exit 1
+          fi
+
+      - name: Check out the SQGI packaging tools
+        uses: actions/checkout@v4
+        with:
+          repository: supercamel/sqgi
+          ref: 5c755f06a3657da7d04ec9525ddc8eb038031aa7
+          path: sqgi
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config file ca-certificates wget \
+            python3 meson valac gobject-introspection libgirepository1.0-dev \
+            libglib2.0-dev libffi-dev libcairo2-dev libgtk-4-dev libxml2-utils \
+            gir1.2-adw-1 gir1.2-soup-3.0 gir1.2-gstreamer-1.0 gir1.2-gst-plugins-base-1.0 \
+            glib-networking librsvg2-common squashfs-tools \
+            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu qemu-user-static binfmt-support \
+            gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 nsis
+
+      - name: Build and install SQGI
+        run: |
+          cmake -S sqgi -B sqgi/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DSQ_ENABLE_JIT=OFF -DSQGI_ENABLE_KERNELS=OFF
+          cmake --build sqgi/build --parallel 4
+          sudo cmake --install sqgi/build --prefix /usr/local
+          sudo ldconfig
+
+      - name: Check scripts and offline fixtures
+        if: matrix.asset == 'VDC-x86_64.AppImage'
+        working-directory: vdc
+        run: |
+          sqgicheck --summary src/main.nut
+          for test in tests/{gifs,members,permissions,roster,servers,voice}.nut; do
+            sqgi "$test"
+          done
+
+      - name: Package VDC
+        working-directory: vdc
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+          OUTPUT: ${{ matrix.output }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          sqgipkg3 build --platform "$PLATFORM" --arch "$ARCH"
+          mkdir -p artifacts
+          cp "dist-$PLATFORM-$ARCH/$OUTPUT" "artifacts/$ASSET"
+          test -s "artifacts/$ASSET"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}-${{ matrix.arch }}
+          path: vdc/artifacts/*
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish installers and checksums
+        working-directory: artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum VDC-x86_64.AppImage VDC-aarch64.AppImage VDC-Setup.exe > SHA256SUMS
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" ./* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" ./* --verify-tag \
+              --title "VDC $GITHUB_REF_NAME" --generate-notes
+          fi

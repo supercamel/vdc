@@ -1,0 +1,344 @@
+// src/ui/media_player.nut — Inline GStreamer Audio & Video Players for GTK 4
+
+local Gtk  = import("Gtk", "4.0")
+local Gio  = import("Gio")
+local Gst  = import("Gst")
+local MD   = import("../markdown.nut")
+local W    = import("widgets.nut")
+
+function _ext_from_filename(fname, fallback) {
+    if (fname == null) return fallback
+    local low = fname.tolower()
+    local dot = null
+    for (local i = low.len() - 1; i >= 0; i--) {
+        if (low[i] == '.') { dot = i; break }
+    }
+    if (dot != null && dot + 1 < low.len()) {
+        local ext = low.slice(dot + 1)
+        if (ext.len() <= 6) return ext
+    }
+    return fallback
+}
+
+function _format_duration_sec(sec) {
+    if (sec == null || sec < 0) return "0:00"
+    local total = sec.tointeger()
+    local m = total / 60
+    local s = total % 60
+    return format("%d:%02d", m, s)
+}
+
+function _file_uri(path) {
+    return Gio.File.new_for_path(path).get_uri()
+}
+
+// Inline GStreamer playbin audio player (MP3, OGG/Opus voice notes, WAV, FLAC, M4A)
+function build_audio_player(url, filename, size_bytes, media) {
+    local card = Gtk.Box.new(Gtk.Orientation.vertical, 6)
+    card.add_css_class("attach-card")
+    card.set_halign(Gtk.Align.start)
+    card.set_size_request(360, -1)
+
+    // Top row: icon + filename + size + external open
+    local top = Gtk.Box.new(Gtk.Orientation.horizontal, 8)
+    top.append(Gtk.Label.new("🎵"))
+
+    local title_lbl = W.make_label(filename != null ? filename : "Audio", "embed-title", true)
+    title_lbl.set_hexpand(true)
+    top.append(title_lbl)
+
+    if (size_bytes != null && size_bytes > 0) {
+        top.append(W.make_label(MD.format_file_size(size_bytes), "msg-time"))
+    }
+
+    local ext_btn = Gtk.Button.new_with_label("↗")
+    ext_btn.add_css_class("icon-btn")
+    ext_btn.set_tooltip_text("Open in external player")
+    ext_btn.connect("clicked", function() { W.open_uri(url) })
+    top.append(ext_btn)
+    card.append(top)
+
+    // Controls row: Play/Pause + Seek bar + Time + Mute
+    local ctrl = Gtk.Box.new(Gtk.Orientation.horizontal, 8)
+    local play_btn = Gtk.Button.new_with_label("▶")
+    play_btn.add_css_class("primary-btn")
+    play_btn.set_valign(Gtk.Align.center)
+    ctrl.append(play_btn)
+
+    local scale = Gtk.Scale.new_with_range(Gtk.Orientation.horizontal, 0.0, 100.0, 1.0)
+    scale.set_draw_value(false)
+    scale.set_hexpand(true)
+    scale.set_valign(Gtk.Align.center)
+    ctrl.append(scale)
+
+    local time_lbl = W.make_label("0:00 / 0:00", "msg-time")
+    time_lbl.set_valign(Gtk.Align.center)
+    ctrl.append(time_lbl)
+
+    local mute_btn = Gtk.Button.new_with_label("🔊")
+    mute_btn.add_css_class("icon-btn")
+    mute_btn.set_valign(Gtk.Align.center)
+    ctrl.append(mute_btn)
+    card.append(ctrl)
+
+    // GStreamer player state
+    local player = null
+    local local_path = null
+    local loading = false
+    local playing = false
+    local muted = false
+    local duration_ns = 0
+    local poll_id = 0
+    local updating_scale = false
+
+    local stop_poll = function() {
+        if (poll_id != 0) {
+            try { sqgi.source_remove(poll_id) } catch (e) {}
+            poll_id = 0
+        }
+    }
+
+    local cleanup = function() {
+        stop_poll()
+        playing = false
+        if (player != null) {
+            try { player.set_state(Gst.State["null"]) } catch (e) {}
+            player = null
+        }
+        play_btn.set_label("▶")
+    }
+
+    local start_poll = function() {
+        stop_poll()
+        poll_id = sqgi.timeout_add(250, function() {
+            if (player == null || !playing) {
+                poll_id = 0
+                return false
+            }
+            try {
+                local dres = player.query_duration(Gst.Format.time)
+                if (typeof(dres) == "array" && dres.len() >= 2 && dres[0] && dres[1] > 0) {
+                    duration_ns = dres[1]
+                }
+                local pres = player.query_position(Gst.Format.time)
+                if (typeof(pres) == "array" && pres.len() >= 2 && pres[0]) {
+                    local pos_ns = pres[1]
+                    local pos_s = pos_ns / 1000000000.0
+                    local dur_s = duration_ns / 1000000000.0
+                    time_lbl.set_label(_format_duration_sec(pos_s) + " / " + _format_duration_sec(dur_s))
+                    if (duration_ns > 0) {
+                        updating_scale = true
+                        scale.set_value((pos_ns * 100.0) / duration_ns)
+                        updating_scale = false
+                        // End of track detection
+                        if (pos_ns >= duration_ns - 250000000) {
+                            player.set_state(Gst.State.ready)
+                            playing = false
+                            play_btn.set_label("▶")
+                            updating_scale = true
+                            scale.set_value(0.0)
+                            updating_scale = false
+                            poll_id = 0
+                            return false
+                        }
+                    }
+                }
+            } catch (e) {}
+            return true
+        })
+    }
+
+    local start_playback = function(path) {
+        if (player == null) {
+            player = Gst.ElementFactory.make("playbin", null)
+            if (player == null) {
+                time_lbl.set_label("GStreamer error")
+                return
+            }
+            player.set_property("uri", _file_uri(path))
+            player.set_property("mute", muted)
+        }
+        player.set_state(Gst.State.playing)
+        playing = true
+        play_btn.set_label("⏸")
+        start_poll()
+    }
+
+    play_btn.connect("clicked", function() {
+        if (loading) return
+        if (playing && player != null) {
+            player.set_state(Gst.State.paused)
+            playing = false
+            play_btn.set_label("▶")
+            stop_poll()
+            return
+        }
+        if (local_path != null) {
+            start_playback(local_path)
+            return
+        }
+        loading = true
+        play_btn.set_label("⏳")
+        time_lbl.set_label("Loading...")
+        local ext = _ext_from_filename(filename, "ogg")
+        media.download_file(url, ext, function(path, err) {
+            loading = false
+            if (path == null) {
+                play_btn.set_label("▶")
+                time_lbl.set_label("Load failed")
+                return
+            }
+            local_path = path
+            start_playback(path)
+        })
+    })
+
+    scale.connect("value-changed", function() {
+        if (updating_scale || player == null || duration_ns <= 0) return
+        local pct = scale.get_value() / 100.0
+        local target_ns = (duration_ns * pct).tointeger()
+        try {
+            player.seek_simple(Gst.Format.time, Gst.SeekFlags.flush | Gst.SeekFlags.key_unit, target_ns)
+        } catch (e) {}
+    })
+
+    mute_btn.connect("clicked", function() {
+        muted = !muted
+        mute_btn.set_label(muted ? "🔇" : "🔊")
+        if (player != null) {
+            try { player.set_property("mute", muted) } catch (e) {}
+        }
+    })
+
+    card.connect("unmap", function() {
+        cleanup()
+    })
+
+    return card
+}
+
+function _open_video_theater(parent_win, local_path, title) {
+    local win = Gtk.Window.new()
+    win.set_title(title != null ? title : "Video Player")
+    win.set_default_size(900, 560)
+    if (parent_win != null) win.set_transient_for(parent_win)
+
+    local video = Gtk.Video.new_for_filename(local_path)
+    video.set_autoplay(true)
+    video.set_hexpand(true)
+    video.set_vexpand(true)
+    win.set_child(video)
+
+    win.connect("close-request", function() {
+        local ms = video.get_media_stream()
+        if (ms != null) {
+            try { ms.pause() } catch (e) {}
+        }
+        return false
+    })
+    win.present()
+}
+
+// Inline GStreamer-backed Gtk.Video player (MP4, WebM, MOV, MKV) with lazy click-to-load
+function build_video_player(url, filename, size_bytes, media, parent_win) {
+    local container = Gtk.Box.new(Gtk.Orientation.vertical, 6)
+    container.add_css_class("attach-card")
+    container.set_halign(Gtk.Align.start)
+    container.set_size_request(380, -1)
+
+    local active_video = null
+
+    local show_preview = function() {
+        W.clear_box(container)
+
+        local top = Gtk.Box.new(Gtk.Orientation.horizontal, 8)
+        top.append(Gtk.Label.new("🎬"))
+
+        local info = Gtk.Box.new(Gtk.Orientation.vertical, 2)
+        info.set_hexpand(true)
+        info.append(W.make_label(filename != null ? filename : "Video", "embed-title", true))
+        local sub = (size_bytes != null && size_bytes > 0)
+            ? (MD.format_file_size(size_bytes) + " • GStreamer Video")
+            : "GStreamer Video"
+        info.append(W.make_label(sub, "msg-time"))
+        top.append(info)
+
+        local play_btn = Gtk.Button.new_with_label("▶ Play")
+        play_btn.add_css_class("primary-btn")
+        play_btn.set_valign(Gtk.Align.center)
+        top.append(play_btn)
+
+        local ext_btn = Gtk.Button.new_with_label("↗")
+        ext_btn.add_css_class("icon-btn")
+        ext_btn.set_valign(Gtk.Align.center)
+        ext_btn.set_tooltip_text("Open in external player")
+        ext_btn.connect("clicked", function() { W.open_uri(url) })
+        top.append(ext_btn)
+
+        container.append(top)
+
+        local status_lbl = W.make_label("", "msg-time")
+        status_lbl.set_visible(false)
+        container.append(status_lbl)
+
+        play_btn.connect("clicked", function() {
+            play_btn.set_sensitive(false)
+            play_btn.set_label("⏳ Loading...")
+            status_lbl.set_label("Buffering video to local cache...")
+            status_lbl.set_visible(true)
+
+            local ext = _ext_from_filename(filename, "mp4")
+            media.download_file(url, ext, function(local_path, err) {
+                if (local_path == null) {
+                    play_btn.set_sensitive(true)
+                    play_btn.set_label("▶ Retry")
+                    status_lbl.set_label("Failed to load video: " + (err != null ? err : "unknown error"))
+                    return
+                }
+
+                W.clear_box(container)
+
+                local header = Gtk.Box.new(Gtk.Orientation.horizontal, 6)
+                local nlbl = W.make_label("🎬 " + (filename != null ? filename : "Video"), "embed-field-name", true)
+                nlbl.set_hexpand(true)
+                header.append(nlbl)
+
+                local popout_btn = Gtk.Button.new_with_label("⛶ Theater")
+                popout_btn.add_css_class("msg-action-btn")
+                popout_btn.connect("clicked", function() {
+                    if (active_video != null) {
+                        local ms = active_video.get_media_stream()
+                        if (ms != null) try { ms.pause() } catch (e) {}
+                    }
+                    _open_video_theater(parent_win, local_path, filename)
+                })
+                header.append(popout_btn)
+                container.append(header)
+
+                local video = Gtk.Video.new_for_filename(local_path)
+                video.set_size_request(420, 250)
+                video.set_autoplay(true)
+                active_video = video
+                container.append(video)
+            })
+        })
+    }
+
+    container.connect("unmap", function() {
+        if (active_video != null) {
+            local ms = active_video.get_media_stream()
+            if (ms != null) {
+                try { ms.pause() } catch (e) {}
+            }
+        }
+    })
+
+    show_preview()
+    return container
+}
+
+return {
+    open_video_theater = _open_video_theater,
+    build_audio_player = build_audio_player,
+    build_video_player = build_video_player,
+}

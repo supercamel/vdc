@@ -1,0 +1,15 @@
+/build/
+/build-*/
+/dist-*/
+/artifacts/
+/docs/concepts/
+__pycache__/
+*.py[cod]
+*.cnut
+*.typelib
+*.log
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*

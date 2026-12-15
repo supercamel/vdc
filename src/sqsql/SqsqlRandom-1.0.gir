@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<repository version="1.2" xmlns="http://www.gtk.org/introspection/core/1.0"
+            xmlns:c="http://www.gtk.org/introspection/c/1.0">
+  <include name="GLib" version="2.0"/>
+  <namespace name="SqsqlRandom" version="1.0" shared-library="bcrypt.dll,libglib-2.0-0.dll">
+    <record name="Buffer" c:type="BYTE" disguised="1"/>
+    <function name="allocate" c:identifier="g_malloc0">
+      <return-value transfer-ownership="none"><type name="Buffer" c:type="BYTE*"/></return-value>
+      <parameters>
+        <parameter name="size" transfer-ownership="none"><type name="gsize"/></parameter>
+      </parameters>
+    </function>
+    <function name="generate" c:identifier="BCryptGenRandom">
+      <return-value transfer-ownership="none"><type name="gint32"/></return-value>
+      <parameters>
+        <parameter name="algorithm" transfer-ownership="none" nullable="1"><type name="gpointer"/></parameter>
+        <parameter name="buffer" transfer-ownership="none"><type name="Buffer" c:type="BYTE*"/></parameter>
+        <parameter name="size" transfer-ownership="none"><type name="guint32"/></parameter>
+        <parameter name="flags" transfer-ownership="none"><type name="guint32"/></parameter>
+      </parameters>
+    </function>
+    <function name="take" c:identifier="g_bytes_new_take">
+      <return-value transfer-ownership="full"><type name="GLib.Bytes" c:type="GBytes*"/></return-value>
+      <parameters>
+        <parameter name="buffer" transfer-ownership="full"><type name="Buffer" c:type="BYTE*"/></parameter>
+        <parameter name="size" transfer-ownership="none"><type name="gsize"/></parameter>
+      </parameters>
+    </function>
+  </namespace>
+</repository>

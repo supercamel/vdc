@@ -1,0 +1,40 @@
+{
+  "schema_version": 3,
+  "name": "VDC",
+  "id": "org.vdc.client",
+  "icon": "images/org.vdc.client.png",
+  "version": "0.1.0",
+  "entry": "src/main.nut",
+  "features": [
+    "gtk4",
+    "adwaita",
+    "soup3",
+    "gstreamer",
+    "gdk-pixbuf"
+  ],
+  "assets": [
+    "themes",
+    { "from": "native/screencast.py", "to": "native" },
+    { "from": "native/voice.sh", "to": "native" },
+    { "from": "native/requirements-windows.txt", "to": "native" },
+    { "from": "native/tray.py", "to": "native" },
+    { "from": "native/voice.py", "to": "native" },
+    { "from": "native/voice_media.py", "to": "native" },
+    { "from": "images/org.vdc.client.png", "to": "images" },
+    { "from": "src/sqsql", "to": "sqsql", "include": ["*.nut"] }
+  ],
+  "targets": {
+    "linux": {
+      "arches": ["x86_64", "aarch64"],
+      "desktop": { "comment": "Vibecoded Discord Client" },
+      "packages": ["sqsql"],
+      "deb_packages": ["libsqlite3-0"]
+    },
+    "windows": {
+      "format": "installer",
+      "console": false,
+      "installer": { "icon": "images/vdc.ico" },
+      "packages": ["sqsql"]
+    }
+  }
+}

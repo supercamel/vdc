@@ -1,0 +1,177 @@
+<?xml version="1.0"?>
+<repository version="1.2" xmlns="http://www.gtk.org/introspection/core/1.0"
+            xmlns:c="http://www.gtk.org/introspection/c/1.0">
+  <include name="GLib" version="2.0"/>
+  <namespace name="SqsqlSQLite" version="1.0">
+    <record name="Database" c:type="sqlite3" disguised="1"/>
+    <record name="Statement" c:type="sqlite3_stmt" disguised="1"/>
+    <record name="Data" c:type="void" disguised="1"/>
+    <function name="open" c:identifier="sqlite3_open">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="filename" transfer-ownership="none"><type name="utf8" c:type="const char*"/></parameter>
+        <parameter name="db" direction="out" caller-allocates="0" transfer-ownership="none"><type name="Database" c:type="sqlite3**"/></parameter>
+      </parameters>
+    </function>
+    <function name="close_v2" c:identifier="sqlite3_close_v2">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="db" transfer-ownership="none"><type name="Database" c:type="sqlite3*"/></parameter>
+      </parameters>
+    </function>
+    <function name="errmsg" c:identifier="sqlite3_errmsg">
+      <return-value transfer-ownership="none"><type name="utf8" c:type="const char*"/></return-value>
+      <parameters>
+        <parameter name="db" transfer-ownership="none"><type name="Database" c:type="sqlite3*"/></parameter>
+      </parameters>
+    </function>
+    <function name="busy_timeout" c:identifier="sqlite3_busy_timeout">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="db" transfer-ownership="none"><type name="Database" c:type="sqlite3*"/></parameter>
+        <parameter name="milliseconds" transfer-ownership="none"><type name="gint"/></parameter>
+      </parameters>
+    </function>
+    <function name="prepare_v2" c:identifier="sqlite3_prepare_v2">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="db" transfer-ownership="none"><type name="Database" c:type="sqlite3*"/></parameter>
+        <parameter name="sql" transfer-ownership="none"><type name="utf8" c:type="const char*"/></parameter>
+        <parameter name="size" transfer-ownership="none"><type name="gint"/></parameter>
+        <parameter name="statement" direction="out" caller-allocates="0" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt**"/></parameter>
+        <parameter name="tail" direction="out" caller-allocates="0" transfer-ownership="none"><type name="utf8" c:type="const char**"/></parameter>
+      </parameters>
+    </function>
+    <function name="finalize" c:identifier="sqlite3_finalize">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+      </parameters>
+    </function>
+    <function name="step" c:identifier="sqlite3_step">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+      </parameters>
+    </function>
+    <function name="bind_parameter_count" c:identifier="sqlite3_bind_parameter_count">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+      </parameters>
+    </function>
+    <function name="bind_null" c:identifier="sqlite3_bind_null">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+        <parameter name="index" transfer-ownership="none"><type name="gint"/></parameter>
+      </parameters>
+    </function>
+    <function name="bind_int64" c:identifier="sqlite3_bind_int64">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+        <parameter name="index" transfer-ownership="none"><type name="gint"/></parameter>
+        <parameter name="value" transfer-ownership="none"><type name="gint64"/></parameter>
+      </parameters>
+    </function>
+    <function name="bind_double" c:identifier="sqlite3_bind_double">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+        <parameter name="index" transfer-ownership="none"><type name="gint"/></parameter>
+        <parameter name="value" transfer-ownership="none"><type name="gdouble"/></parameter>
+      </parameters>
+    </function>
+    <function name="bind_text" c:identifier="sqlite3_bind_text">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+        <parameter name="index" transfer-ownership="none"><type name="gint"/></parameter>
+        <parameter name="value" transfer-ownership="none"><type name="utf8" c:type="const char*"/></parameter>
+        <parameter name="size" transfer-ownership="none"><type name="gint"/></parameter>
+        <parameter name="destructor" nullable="1" transfer-ownership="none"><type name="gpointer"/></parameter>
+      </parameters>
+    </function>
+    <function name="column_count" c:identifier="sqlite3_column_count">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+      </parameters>
+    </function>
+    <function name="column_name" c:identifier="sqlite3_column_name">
+      <return-value transfer-ownership="none"><type name="utf8" c:type="const char*"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+        <parameter name="index" transfer-ownership="none"><type name="gint"/></parameter>
+      </parameters>
+    </function>
+    <function name="column_type" c:identifier="sqlite3_column_type">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+        <parameter name="index" transfer-ownership="none"><type name="gint"/></parameter>
+      </parameters>
+    </function>
+    <function name="column_int64" c:identifier="sqlite3_column_int64">
+      <return-value transfer-ownership="none"><type name="gint64"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+        <parameter name="index" transfer-ownership="none"><type name="gint"/></parameter>
+      </parameters>
+    </function>
+    <function name="column_double" c:identifier="sqlite3_column_double">
+      <return-value transfer-ownership="none"><type name="gdouble"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+        <parameter name="index" transfer-ownership="none"><type name="gint"/></parameter>
+      </parameters>
+    </function>
+    <function name="column_text" c:identifier="sqlite3_column_text">
+      <return-value transfer-ownership="none"><type name="Data" c:type="const void*"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+        <parameter name="index" transfer-ownership="none"><type name="gint"/></parameter>
+      </parameters>
+    </function>
+    <function name="column_blob" c:identifier="sqlite3_column_blob">
+      <return-value transfer-ownership="none"><type name="Data" c:type="const void*"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+        <parameter name="index" transfer-ownership="none"><type name="gint"/></parameter>
+      </parameters>
+    </function>
+    <function name="column_bytes" c:identifier="sqlite3_column_bytes">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="statement" transfer-ownership="none"><type name="Statement" c:type="sqlite3_stmt*"/></parameter>
+        <parameter name="index" transfer-ownership="none"><type name="gint"/></parameter>
+      </parameters>
+    </function>
+    <function name="changes64" c:identifier="sqlite3_changes64">
+      <return-value transfer-ownership="none"><type name="gint64"/></return-value>
+      <parameters>
+        <parameter name="db" transfer-ownership="none"><type name="Database" c:type="sqlite3*"/></parameter>
+      </parameters>
+    </function>
+    <function name="total_changes64" c:identifier="sqlite3_total_changes64">
+      <return-value transfer-ownership="none"><type name="gint64"/></return-value>
+      <parameters>
+        <parameter name="db" transfer-ownership="none"><type name="Database" c:type="sqlite3*"/></parameter>
+      </parameters>
+    </function>
+    <function name="get_autocommit" c:identifier="sqlite3_get_autocommit">
+      <return-value transfer-ownership="none"><type name="gint"/></return-value>
+      <parameters>
+        <parameter name="db" transfer-ownership="none"><type name="Database" c:type="sqlite3*"/></parameter>
+      </parameters>
+    </function>
+    <function name="copy_bytes" c:identifier="g_bytes_new">
+      <return-value transfer-ownership="full"><type name="GLib.Bytes" c:type="GBytes*"/></return-value>
+      <parameters>
+        <parameter name="data" transfer-ownership="none"><type name="Data" c:type="const void*"/></parameter>
+        <parameter name="size" transfer-ownership="none"><type name="gsize"/></parameter>
+      </parameters>
+    </function>
+  </namespace>
+</repository>
