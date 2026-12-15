@@ -106,7 +106,11 @@ jobs:
           OUTPUT: ${{ matrix.output }}
           ASSET: ${{ matrix.asset }}
         run: |
-          sqgipkg3 build --platform "$PLATFORM" --arch "$ARCH"
+          if [[ "$PLATFORM" == windows ]]; then
+            ./build-windows.sh
+          else
+            sqgipkg3 build --platform "$PLATFORM" --arch "$ARCH"
+          fi
           mkdir -p artifacts
           cp "dist-$PLATFORM-$ARCH/$OUTPUT" "artifacts/$ASSET"
           test -s "artifacts/$ASSET"

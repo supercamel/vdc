@@ -3,6 +3,9 @@ $ErrorActionPreference = 'Stop'
 $setup = Start-Process -FilePath ".\VDC-Setup.exe" -ArgumentList '/S' -Wait -PassThru
 if ($setup.ExitCode -ne 0) { throw 'VDC setup failed' }
 $root = "$env:LOCALAPPDATA\VDC"
+if (Get-ChildItem -Path $root -Recurse -Include python*.dll,*.py,*.pyc) {
+    throw "Unexpected Python component in VDC"
+}
 $env:PATH = "$root\bin;$root\lib;$env:SystemRoot\system32;$env:SystemRoot"
 $env:SQGI_APP_SHARE = "$root\share\sqgi\app"
 $env:GI_TYPELIB_PATH = "$root\lib\girepository-1.0"

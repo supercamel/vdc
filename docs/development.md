@@ -56,9 +56,11 @@ sqgipkg3 build
 
 ### Building the Windows installer
 
-Run `sqgipkg3 build --platform windows` to create
+Run `./build-windows.sh` to create
 `dist-windows-x86_64/VDC-Setup.exe`. The Windows build also compiles the
-Opus and VP8 GStreamer plugins against the packaged SDK.
+Opus and VP8 GStreamer plugins against the packaged SDK. The script filters
+unused Python DLLs and GStreamer debugger helpers from the generated NSIS
+file before the packager calculates the installer checksum.
 
 ### Releases
 
