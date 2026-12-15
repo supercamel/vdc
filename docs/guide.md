@@ -45,8 +45,8 @@ running. To make the close button hide it too, enable **Settings → Close
 to tray and keep calls running**. If the tray is unavailable, closing the
 window exits normally.
 
-Linux uses the desktop’s StatusNotifier host and system Python with
-PyGObject and GdkPixbuf. Windows uses `pystray` from the worker dependencies.
+Windows uses its notification area. On Linux, the icon appears if your desktop
+supports StatusNotifier icons.
 
 ### Viewing and saving pictures
 
@@ -63,14 +63,11 @@ while waiting for another participant. Audio and camera frames are transmitted
 only after the [Discord DAVE handshake](https://docs.discord.com/developers/topics/voice-connections).
 If the join fails, the voice panel shows the reason. Click the channel to retry.
 
-The Linux voice worker uses system Python 3.11 or newer with PyGObject,
-GStreamer, PyNaCl and websockets. On Ubuntu 24.04 the relevant packages are
-`python3-gi`, `python3-gst-1.0`, `python3-nacl`, `python3-websockets`,
-`python3-pip`, `gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good` and
-`gstreamer1.0-pulseaudio`. The first voice join installs
-[`davey` 0.2.1](https://pypi.org/project/davey/0.2.1/) with pip under
-`build/<architecture>/voice-py<version>/` if missing. This keeps
-dependencies separate for each architecture. Chat starts independently of the worker.
+Use version 0.1.1 or newer for built-in voice and video on Linux and Windows.
+If you installed 0.1.0, replace the AppImage or run the new Windows installer.
+Your settings and drafts carry over. Allow microphone and camera access in
+your system privacy settings. Linux audio uses PulseAudio or the PipeWire
+compatibility service. Windows uses WASAPI and the default webcam.
 
 Open **Settings → Microphone & Voice Diagnostics** or click the microphone
 status above the call controls. Choose an input and adjust its volume. The
@@ -94,7 +91,7 @@ mute, listen-only status and missing Speak permission.
 For optional local diagnostics, launching with `VDC_AUDIO_STATS=1 ./run.sh`
 writes packet and playback counts to `~/.cache/pisschord/voice-stats.log`
 under the default Linux cache directory. Each voice connection replaces the
-log. The 60-second sample starts when encryption is ready or audio arrives.
+log and updates the counts once per second.
 It contains no audio, account identifiers or connection credentials.
 
 ### Watching a webcam or screen
@@ -107,35 +104,18 @@ Watching does not turn on your camera or start sharing your screen.
 The viewer shows one feed at a time at up to 960 × 540 and 15 fps. A
 [screen share](https://docs.discord.foundation/topics/voice-connections#connecting-to-streams)
 uses a separate media connection, so closing the viewer leaves voice connected.
-VP8 works with the standard setup. For H.264 playback on Ubuntu, install
-`gstreamer1.0-plugins-bad` and `gstreamer1.0-libav`.
+The packages include VP8 and H.264 playback.
 
 ### Sharing a screen
 
 Join voice and click **Share Screen**. On Wayland, select a window or monitor
 in the [desktop picker](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html).
-On Ubuntu this needs `gir1.2-xdp-1.0`, `gstreamer1.0-pipewire` and a working
-ScreenCast portal for your desktop. Linux X11 and Windows use **Share Entire
+This needs PipeWire and your desktop’s ScreenCast portal. Linux X11 and Windows use **Share Entire
 Screen** and start sharing the default screen directly.
 
 **Cancel Sharing** stops setup. **Stop Sharing** ends the stream and leaves
 voice and the camera running. The panel distinguishes waiting for viewers
 from sending encrypted desktop video. Screen sharing sends video only.
-
-### Windows x86-64 media setup
-
-For voice, camera and desktop sharing, use 64-bit Python 3.12 with the
-[Windows GStreamer wheels](https://gstreamer.freedesktop.org/download/).
-From the checkout in PowerShell, install the worker dependencies once.
-
-```powershell
-python.exe -m pip install -r native/requirements-windows.txt
-```
-
-VDC launches `python.exe` from PATH. Set `VDC_PYTHON` to the full
-path of your Python executable if you use a separate environment. The worker
-uses Direct3D 11 for desktop capture, Media Foundation for the default webcam
-and WASAPI for audio.
 
 ## Editing servers
 

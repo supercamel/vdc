@@ -5,8 +5,7 @@
 On Linux, run the checkout directly with the installed SQGI runtime.
 VDC keeps the existing Pisschord profile, database and cache directories.
 Close any running copy of either app first. Your settings, layout and
-drafts carry over. The old `PISSCHORD_PYTHON` and `PISSCHORD_AUDIO_STATS`
-environment variables still work.
+drafts carry over. The old `PISSCHORD_AUDIO_STATS` environment variable still works.
 
 ```bash
 ./run.sh
@@ -16,7 +15,24 @@ Look for **VDC (source)** in the window title. Restart the script after
 editing the source. You can skip building an AppImage during development.
 
 The script uses GTK 4, Libadwaita, libsoup 3, GStreamer and SQLite. The bundled
-`sqsql` bindings use `g-ir-compiler` on first launch.
+`sqsql` bindings use `g-ir-compiler` on first launch. The launcher also builds
+the Vdc introspection module once per checkout and rebuilds it when it changes.
+CMake downloads a checksum-pinned [Discord libdave](https://github.com/discord/libdave/releases/tag/v1.3.0) archive during the build.
+
+For source builds on Ubuntu 24.04 with SQGI already installed, run
+
+```bash
+sudo apt install build-essential cmake pkg-config gobject-introspection \
+  libsodium-dev libportal-dev libgdk-pixbuf-2.0-dev libgstreamer1.0-dev \
+  libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base \
+  gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav \
+  gstreamer1.0-pulseaudio gstreamer1.0-pipewire
+```
+
+SQGI runs the voice gateway, controls and tray workers. The C module in
+`native/` exposes GStreamer pipelines, DAVE, UDP transport and platform APIs
+through GObject Introspection. The installers contain the compiled module,
+typelib and runtime libraries. They never run CMake or pip.
 
 ### Building Linux AppImages
 
@@ -41,26 +57,32 @@ sqgipkg3 build
 ### Building the Windows installer
 
 Run `sqgipkg3 build --platform windows` to create
-`dist-windows-x86_64/VDC-Setup.exe`. See [Windows media setup](guide.md#windows-x86-64-media-setup)
-for the optional voice and video dependencies.
+`dist-windows-x86_64/VDC-Setup.exe`. The Windows build also compiles the
+Opus and VP8 GStreamer plugins against the packaged SDK.
 
 ### Releases
 
-Push a version tag such as `v0.1.0` matching the version in `sqgipkg.json`.
+Push a version tag such as `v0.1.1` matching the version in `sqgipkg.json`.
 The [release workflow](../.github/workflows/release.yml) builds both Linux
 AppImages and the Windows installer. It publishes them together after all
-three jobs pass. A manual run produces test artifacts without publishing.
+three builds and the package tests pass. A manual run produces test artifacts without publishing.
 
 ## Offline tests
 
 Run from the project root. The GTK test uses a private headless Weston display
-on Linux and treats GTK warnings and criticals as failures. The media test
-requires the voice dependencies and `python3-cryptography`. It uses two local
-peers, synthetic video and audio, and a silent decoder output. It checks
-voice in both directions during camera selection and verifies that outgoing
-speech resumes after silence.
+on Linux and treats GTK warnings and criticals as failures. The two test fixtures for the tray and media
+gateways use Ubuntu’s `python3-gi`, `python3-websockets` and
+`python3-cryptography` packages. These fixtures stay outside the installers.
+The media test connects two SQGI clients to a local server and checks
+encrypted audio and video in both directions with synthetic inputs and silent output.
 
 ```bash
+cmake -S native -B build/media -DCMAKE_BUILD_TYPE=Release
+cmake --build build/media
+export GI_TYPELIB_PATH="$PWD/build/media:$GI_TYPELIB_PATH"
+export LD_LIBRARY_PATH="$PWD/build/media:$PWD/build/media/dave/lib:$LD_LIBRARY_PATH"
+sqgicheck --summary src/main.nut src/workers/{voice,tray}.nut
+VDC_TEST_TONE=1 sqgi tests/media.nut
 sqgi tests/permissions.nut
 sqgi tests/members.nut
 sqgi tests/servers.nut

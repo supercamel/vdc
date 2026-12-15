@@ -3,7 +3,7 @@
   "name": "VDC",
   "id": "org.vdc.client",
   "icon": "images/org.vdc.client.png",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "entry": "src/main.nut",
   "features": [
     "gtk4",
@@ -13,28 +13,77 @@
     "gdk-pixbuf"
   ],
   "assets": [
-    "themes",
-    { "from": "native/screencast.py", "to": "native" },
-    { "from": "native/voice.sh", "to": "native" },
-    { "from": "native/requirements-windows.txt", "to": "native" },
-    { "from": "native/tray.py", "to": "native" },
-    { "from": "native/voice.py", "to": "native" },
-    { "from": "native/voice_media.py", "to": "native" },
-    { "from": "images/org.vdc.client.png", "to": "images" },
-    { "from": "src/sqsql", "to": "sqsql", "include": ["*.nut"] }
+    {
+      "from": "images/org.vdc.client.png",
+      "to": "images"
+    },
+    {
+      "from": "src/sqsql",
+      "to": "sqsql",
+      "include": [
+        "*.nut"
+      ]
+    },
+    {
+      "from": "images/vdc.ico",
+      "to": "images"
+    },
+    {
+      "from": "src/workers",
+      "to": "workers"
+    }
   ],
   "targets": {
     "linux": {
-      "arches": ["x86_64", "aarch64"],
-      "desktop": { "comment": "Vibecoded Discord Client" },
-      "packages": ["sqsql"],
-      "deb_packages": ["libsqlite3-0"]
+      "arches": [
+        "x86_64",
+        "aarch64"
+      ],
+      "desktop": {
+        "comment": "Vibecoded Discord Client"
+      },
+      "packages": [
+        "sqsql"
+      ],
+      "deb_packages": [
+        "libsqlite3-0",
+        "libsodium23",
+        "libportal1",
+        "gstreamer1.0-pulseaudio",
+        "gstreamer1.0-pipewire",
+        "gstreamer1.0-plugins-bad",
+        "gstreamer1.0-libav"
+      ],
+      "build_packages": [
+        "libgstreamer1.0-dev",
+        "libgstreamer-plugins-base1.0-dev",
+        "libgdk-pixbuf-2.0-dev",
+        "libportal-dev",
+        "libsodium-dev"
+      ]
     },
     "windows": {
       "format": "installer",
       "console": false,
-      "installer": { "icon": "images/vdc.ico" },
-      "packages": ["sqsql"]
+      "installer": {
+        "icon": "images/vdc.ico"
+      },
+      "packages": [
+        "sqsql",
+        "libsodium",
+        "opus",
+        "libvpx",
+        "gst-plugins-bad",
+        "gst-libav"
+      ]
     }
-  }
+  },
+  "native": [
+    {
+      "name": "vdc",
+      "dir": "native",
+      "build_system": "cmake",
+      "install_to_staging": true
+    }
+  ]
 }

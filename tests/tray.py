@@ -24,7 +24,7 @@ info = Gio.DBusNodeInfo.new_for_xml(f"""<node><interface name="{name}">
 bus.register_object("/StatusNotifierWatcher", info.interfaces[0], register,
                     lambda *_: GLib.Variant("b", True), None)
 owner = Gio.bus_own_name_on_connection(bus, name, Gio.BusNameOwnerFlags.NONE, None, None)
-proc = subprocess.Popen([sys.executable, "-B", Path(__file__).resolve().parents[1] / "native/tray.py"],
+proc = subprocess.Popen(["sqgi", Path(__file__).resolve().parents[1] / "src/workers/tray.nut"],
                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 def expect(line):
     import select

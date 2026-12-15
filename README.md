@@ -27,9 +27,9 @@ layout**. Your draft and current channel stay open.
 Sign in with your Discord email and password. VDC supports authenticator
 codes. See [sign-in help](docs/guide.md#signing-in) for current limitations.
 
-**Using v0.1.0?** Chat works on its own. Voice, video and the tray need
-[extra setup](docs/guide.md#voice-and-camera) in that release, including
-[on Windows](docs/guide.md#windows-x86-64-media-setup).
+Version 0.1.1 bundles the media and tray components for both platforms.
+You can use voice and video without installing Python or a codec pack.
+[Upgrading from 0.1.0](docs/guide.md#voice-and-camera) keeps your settings.
 
 ## Find your way around
 

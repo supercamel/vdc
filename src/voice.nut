@@ -3,7 +3,7 @@
 local GLib = import("GLib")
 local Gio = import("Gio")
 local Gdk = import("Gdk", "4.0")
-local source = GLib.path_get_dirname(GLib.path_get_dirname(__FILE__))
+local Worker = import("worker.nut")
 
 class VoiceConnection {
     child = null
@@ -13,29 +13,9 @@ class VoiceConnection {
     constructor(callback) { notify = callback }
 
     function connect(options) {
-        local root = import("system").paths.app_share
-        if (root == null || root == "") root = source
-        local windows = import("system").os.name == "windows"
-        local script = GLib.build_filenamev([root, "native", windows ? "voice.py" : "voice.sh"])
-        if (!GLib.file_test(script, GLib.FileTest.is_regular)) {
-            notify({error="Missing VDC voice worker"})
-            return
-        }
         local self = this
         try {
-            local launcher = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.stdin_pipe | Gio.SubprocessFlags.stdout_pipe)
-            local argv = ["/bin/bash", script]
-            if (windows) {
-                // The Python bundle supplies its own GStreamer plugins and typelibs.
-                foreach (name in ["GST_PLUGIN_PATH", "GST_PLUGIN_SYSTEM_PATH", "GST_PLUGIN_PATH_1_0",
-                                  "GST_PLUGIN_SYSTEM_PATH_1_0", "GST_PLUGIN_SCANNER", "GST_REGISTRY",
-                                  "GI_TYPELIB_PATH", "GIO_MODULE_DIR", "GIO_EXTRA_MODULES"])
-                    launcher.unsetenv(name)
-                local python = GLib.getenv("VDC_PYTHON")
-                if (python == null) python = GLib.getenv("PISSCHORD_PYTHON")
-                argv = python != null ? [python, "-B", script] : ["python.exe", "-B", script]
-            }
-            child = launcher.spawnv(argv)
+            child = Worker.spawn("voice")
             local input = Gio.DataInputStream.new(child.get_stdout_pipe())
             local read = async function() {
                 while (self.child != null) {
@@ -72,7 +52,7 @@ class VoiceConnection {
         ready = false
         notify = null
         if (p != null) {
-            try { p.force_exit() } catch (e) {}
+            try { p.get_stdin_pipe().close(null) } catch (e) { p.force_exit() }
         }
     }
 }
