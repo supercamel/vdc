@@ -22,6 +22,8 @@ if ($LASTEXITCODE -ne 0 -or $output -notcontains 'Media package passed') {
 }
 $env:GTK_PATH = "$root\lib\gtk-4.0"
 $env:GSK_RENDERER = 'cairo'
+# Decode the clip's AAC track without opening an audio device on the runner.
+$env:GST_PLUGIN_FEATURE_RANK = 'fakeaudiosink:MAX'
 $output = & "$root\bin\sqgi.exe" "$PSScriptRoot\video.nut"
 $output
 if ($LASTEXITCODE -ne 0 -or $output -notcontains 'MP4 playback passed') {
