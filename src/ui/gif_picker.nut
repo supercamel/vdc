@@ -73,10 +73,11 @@ function open(anchor, state, media, actions, select_gif, insert) {
         star.set_halign(Gtk.Align.end)
         star.set_valign(Gtk.Align.start)
         star.add_css_class("gif-star")
+        local get_star=W.weak_object(star)
         local update=function() {
             local active=Gifs.favorite_index(starred,item.url)!=null
-            star.set_label(active ? "★" : "☆")
-            star.set_tooltip_text(active ? "Remove from favorites" : "Add to favorites")
+            get_star().set_label(active ? "★" : "☆")
+            get_star().set_tooltip_text(active ? "Remove from favorites" : "Add to favorites")
         }
         update()
         star.connect("clicked",function() {
@@ -178,17 +179,27 @@ function open(anchor, state, media, actions, select_gif, insert) {
         })
         else fetch(query,version)
     }
-    adj.connect("value-changed",refresh)
-    search.connect("changed",function() { load(false,300) })
-    search.connect("activate",function() { load(false) })
+    local scroll_id=adj.connect("value-changed",refresh)
+    local changed_id=search.connect("changed",function() { load(false,300) })
+    local activate_id=search.connect("activate",function() { load(false) })
     search.connect("stop-search",function() { pop.popdown() })
-    trending.connect("clicked",function() { search.set_text(""); load(false) })
-    favorites.connect("clicked",function() { search.set_text(""); load(true) })
-    pop.connect("closed",function() {
+    local trending_id=trending.connect("clicked",function() { search.set_text(""); load(false) })
+    local favorites_id=favorites.connect("clicked",function() { search.set_text(""); load(true) })
+    // These callbacks share the picker controls and call each other. Break
+    // the references when this single-use popover closes, before clearing it.
+    local closed_id=0
+    closed_id=pop.connect("closed",function() {
         generation++
         list=[]
         if (timer) { sqgi.source_remove(timer); timer=0 }
+        pop.disconnect(closed_id)
+        adj.disconnect(scroll_id)
+        search.disconnect(changed_id)
+        search.disconnect(activate_id)
+        trending.disconnect(trending_id)
+        favorites.disconnect(favorites_id)
         clear()
+        refresh=more=null
     })
     pop.popup()
     search.grab_focus()

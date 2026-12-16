@@ -5,7 +5,7 @@ local Gio  = import("Gio")
 local Soup = import("Soup", "3.0")
 
 local API_BASE = "https://discord.com/api/v10"
-local BOT_USER_AGENT  = "DiscordBot (https://github.com/supercamel/vdc, 0.1.1) VDC/0.1.1"
+local BOT_USER_AGENT  = "DiscordBot (https://github.com/supercamel/vdc, 0.1.2) VDC/0.1.2"
 local USER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 class DiscordRest {
@@ -231,6 +231,19 @@ class DiscordRest {
 
     function _encode_emoji(emoji_str) {
         return GLib.uri_escape_string(emoji_str, null, false)
+    }
+
+    async function get_reaction_users(channel_id, message_id, emoji_str, reaction, limit) {
+        local path = "/channels/" + channel_id + "/messages/" + message_id +
+            "/reactions/" + _encode_emoji(emoji_str) + "?limit=" + limit
+        // Discord lists normal and super reactions separately on the same emoji.
+        local counts = reaction.get("count_details", null)
+        local users = []
+        if (counts == null || counts.get("normal", 1) > 0)
+            users = await request("GET", path + "&type=0")
+        if (counts != null && counts.get("burst", 0) > 0 && users.len() < limit)
+            users.extend(await request("GET", path + "&type=1"))
+        return users
     }
 
     async function add_reaction(channel_id, message_id, emoji_str) {

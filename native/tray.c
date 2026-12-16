@@ -74,7 +74,7 @@ void vdc_tray(const char *icon) {
 #define METHOD(k, args) "<method name='" k "'>" args "</method>"
 static const char xml[] = "<node><interface name='" ITEM "'>" PROP("Category", "s") PROP("Id", "s") PROP(
     "Title", "s") PROP("Status", "s") PROP("WindowId", "i") PROP("Menu", "o") PROP("ItemIsMenu", "b")
-    PROP("IconName", "s") PROP("IconPixmap", "a(iiay)") PROP("ToolTip", "(sa(iiay)ss)")
+    PROP("IconName", "s") PROP("IconThemePath", "s") PROP("IconPixmap", "a(iiay)") PROP("ToolTip", "(sa(iiay)ss)")
         METHOD("Activate", IN("i") IN("i")) METHOD("SecondaryActivate", IN("i") IN("i"))
             METHOD("ContextMenu", IN("i") IN("i")) METHOD(
                 "Scroll", IN("i") IN("s")) "</interface><interface name='" MENU "'>" PROP("Version", "u")
@@ -94,7 +94,6 @@ static GVariant *property(GDBusConnection *bus, const char *sender, const char *
     (void)sender;
     (void)path;
     (void)err;
-    (void)ctx;
     if (!strcmp(name, "IconPixmap"))
         return g_variant_ref(pixels);
     if (!strcmp(name, "ToolTip"))
@@ -108,12 +107,12 @@ static GVariant *property(GDBusConnection *bus, const char *sender, const char *
     if (!strcmp(name, "Version"))
         return g_variant_new_uint32(4);
     if (!strcmp(name, "IconThemePath"))
-        return g_variant_new_strv(NULL, 0);
+        return !strcmp(iface, ITEM) ? g_variant_new_string(ctx) : g_variant_new_strv(NULL, 0);
     if (!strcmp(name, "Status"))
         return g_variant_new_string(!strcmp(iface, ITEM) ? "Active" : "normal");
     if (!strcmp(name, "Category"))
         return g_variant_new_string("Communications");
-    if (!strcmp(name, "Id"))
+    if (!strcmp(name, "Id") || !strcmp(name, "IconName"))
         return g_variant_new_string("org.vdc.client");
     if (!strcmp(name, "Title"))
         return g_variant_new_string("VDC");
@@ -260,8 +259,8 @@ void vdc_tray(const char *icon) {
     static const GDBusInterfaceVTable table = {.method_call = method, .get_property = property};
     GDBusNodeInfo *info = g_dbus_node_info_new_for_xml(xml, NULL);
     if (!info ||
-        !g_dbus_connection_register_object(bus, "/StatusNotifierItem", info->interfaces[0], &table, NULL,
-                                           NULL, NULL) ||
+        !g_dbus_connection_register_object(bus, "/StatusNotifierItem", info->interfaces[0], &table,
+                                           g_path_get_dirname(icon), g_free, NULL) ||
         !g_dbus_connection_register_object(bus, "/Menu", info->interfaces[1], &table, NULL, NULL,
                                            NULL)) {
         notify("unavailable");

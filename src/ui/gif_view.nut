@@ -5,6 +5,7 @@ local Pixbuf = import("GdkPixbuf","2.0")
 local Animation = import("animation.nut")
 local Viewer = import("image_viewer.nut")
 local MediaPlayer = import("media_player.nut")
+local W = import("widgets.nut")
 
 function image(media, url, width, height, poster=null, hover=false, video=false) {
     local root = Gtk.Overlay.new()
@@ -20,7 +21,11 @@ function image(media, url, width, height, poster=null, hover=false, video=false)
     root.add_overlay(pic)
     local low=url.tolower()
     local movie=video || low.find(".mp4")!=null || low.find(".webm")!=null
-    local view={root=root,texture=null,path=null,animation=null}
+    // Only the caller holds the root. Its signal handlers share the media
+    // state and can retain children without retaining the whole preview.
+    local view={texture=null,path=null,animation=null}
+    local get_root=W.weak_object(root)
+    local get_pic=W.weak_object(pic)
     local cancel=null, stream=null, started=false, playing=!hover
     local stop=function() {
         if (cancel!=null) cancel()
@@ -28,7 +33,8 @@ function image(media, url, width, height, poster=null, hover=false, video=false)
         if (stream!=null) stream.pause()
     }
     local play=function() {
-        if (!playing || !root.get_mapped()) return
+        local widget=get_root()
+        if (!playing || widget==null || !widget.get_mapped()) return
         if (stream!=null) {
             pic.set_paintable(stream)
             stream.play()
@@ -39,9 +45,10 @@ function image(media, url, width, height, poster=null, hover=false, video=false)
     local fallback=function() {
         label.set_label("Preview unavailable")
         if (poster!=null && poster!=url) media.load_texture(poster,function(tex) {
-            if (tex!=null) {
+            local target=get_pic()
+            if (tex!=null && target!=null) {
                 view.texture=tex
-                pic.set_paintable(tex)
+                target.set_paintable(tex)
                 label.set_visible(false)
             }
         })
@@ -50,14 +57,16 @@ function image(media, url, width, height, poster=null, hover=false, video=false)
         if (started) { play(); return }
         started=true
         media.download_file(url,movie ? "mp4" : "img",function(path,err) {
-            if (!root.get_mapped()) { started=false; return }
+            local widget=get_root()
+            if (widget==null || !widget.get_mapped()) { started=false; return }
             if (path==null) { fallback(); return }
             view.path=path
             try {
                 if (movie) {
                     stream=Gtk.MediaFile.new_for_filename(path)
+                    local get_stream=W.weak_object(stream)
                     stream.connect("notify::error", function(...) {
-                        if (stream.get_error()!=null) {
+                        if (get_stream().get_error()!=null) {
                             label.set_visible(true)
                             fallback()
                         }
@@ -80,8 +89,8 @@ function image(media, url, width, height, poster=null, hover=false, video=false)
             } catch(e) { fallback() }
         })
     }
-    pic.connect("map",load)
-    pic.connect("unmap",stop)
+    root.connect("map",load)
+    root.connect("unmap",stop)
     if (hover) {
         local motion=Gtk.EventControllerMotion.new()
         motion.connect("enter",function(x,y) { playing=true; play() })
@@ -92,7 +101,7 @@ function image(media, url, width, height, poster=null, hover=false, video=false)
         })
         root.add_controller(motion)
     }
-    return view
+    return {root=root}.setdelegate(view)
 }
 
 function inline_gif(media, parent, url, title=null, poster=null, video=false) {

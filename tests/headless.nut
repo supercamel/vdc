@@ -25,6 +25,8 @@ try {
     launcher.setenv("WAYLAND_DISPLAY", socket, true)
     launcher.spawnv(["sqgi", GLib.path_get_dirname(__FILE__) + "/login.nut"]).wait_check(null)
     launcher.spawnv(["sqgi", GLib.path_get_dirname(__FILE__) + "/layout.nut"]).wait_check(null)
+    launcher.spawnv(["sqgi", GLib.path_get_dirname(__FILE__) + "/reactions.nut"]).wait_check(null)
+    launcher.spawnv(["sqgi", GLib.path_get_dirname(__FILE__) + "/retention.nut"]).wait_check(null)
     launcher.spawnv(["sqgi", GLib.path_get_dirname(__FILE__) + "/gtk.nut"]).wait_check(null)
 } catch (e) {
     failure = e

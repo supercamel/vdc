@@ -40,6 +40,13 @@ Run `sqgipkg3 build` for both Linux architectures, or
 `sqgipkg3 build --arch aarch64` for ARM64 only. The outputs are
 `dist-linux-x86_64/VDC.AppImage` and `dist-linux-aarch64/VDC.AppImage`.
 
+To check the x86-64 AppImage's launcher, tray icon and menu in a temporary
+profile, install `xvfb`, `xauth`, `dbus-daemon` and `python3-gi`, then run
+
+```bash
+/usr/bin/python3 -B tests/tray.py --appimage dist-linux-x86_64/VDC.AppImage
+```
+
 Packaged builds use the compiled SQLite bindings from the Ooblerg `sqsql`
 package. Keep the `.gir` files in the source tree only. Shipping them beside
 the scripts makes `sqsql` look for `g-ir-compiler` on the user's machine.
@@ -64,7 +71,7 @@ file before the packager calculates the installer checksum.
 
 ### Releases
 
-Push a version tag such as `v0.1.1` matching the version in `sqgipkg.json`.
+Push a version tag such as `v0.1.2` matching the version in `sqgipkg.json`.
 The [release workflow](../.github/workflows/release.yml) builds both Linux
 AppImages and the Windows installer. It publishes them together after all
 three builds and the package tests pass. A manual run produces test artifacts without publishing.

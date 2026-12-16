@@ -277,11 +277,12 @@ class GuildRail {
         btn.connect("clicked", on_click)
         if (item_key != "__dm") {
             local self = this
+            local anchor = W.weak_object(btn)
             local click = Gtk.GestureClick.new()
             click.set_button(3)
             click.connect("pressed", function(n, x, y) {
                 if (n == 1 && item_key in self.state.guilds)
-                    self.menu = ServerMenu.open(btn, self.state, self.actions, item_key)
+                    self.menu = ServerMenu.open(anchor(), self.state, self.actions, item_key)
             })
             btn.add_controller(click)
         }

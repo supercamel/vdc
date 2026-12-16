@@ -90,6 +90,9 @@ function build_audio_player(url, filename, size_bytes, media) {
     local duration_ns = 0
     local poll_id = 0
     local updating_scale = false
+    local get_play = W.weak_object(play_btn)
+    local get_scale = W.weak_object(scale)
+    local get_mute = W.weak_object(mute_btn)
 
     local stop_poll = function() {
         if (poll_id != 0) {
@@ -105,7 +108,7 @@ function build_audio_player(url, filename, size_bytes, media) {
             try { player.set_state(Gst.State["null"]) } catch (e) {}
             player = null
         }
-        play_btn.set_label("▶")
+        get_play().set_label("▶")
     }
 
     local start_poll = function() {
@@ -134,7 +137,7 @@ function build_audio_player(url, filename, size_bytes, media) {
                         if (pos_ns >= duration_ns - 250000000) {
                             player.set_state(Gst.State.ready)
                             playing = false
-                            play_btn.set_label("▶")
+                            get_play().set_label("▶")
                             updating_scale = true
                             scale.set_value(0.0)
                             updating_scale = false
@@ -160,7 +163,7 @@ function build_audio_player(url, filename, size_bytes, media) {
         }
         player.set_state(Gst.State.playing)
         playing = true
-        play_btn.set_label("⏸")
+        get_play().set_label("⏸")
         start_poll()
     }
 
@@ -169,7 +172,7 @@ function build_audio_player(url, filename, size_bytes, media) {
         if (playing && player != null) {
             player.set_state(Gst.State.paused)
             playing = false
-            play_btn.set_label("▶")
+            get_play().set_label("▶")
             stop_poll()
             return
         }
@@ -178,24 +181,27 @@ function build_audio_player(url, filename, size_bytes, media) {
             return
         }
         loading = true
-        play_btn.set_label("⏳")
+        get_play().set_label("⏳")
         time_lbl.set_label("Loading...")
         local ext = _ext_from_filename(filename, "ogg")
         media.download_file(url, ext, function(path, err) {
             loading = false
+            local button = get_play()
+            if (button == null) return
             if (path == null) {
-                play_btn.set_label("▶")
+                button.set_label("▶")
                 time_lbl.set_label("Load failed")
                 return
             }
             local_path = path
-            start_playback(path)
+            if (button.get_mapped()) start_playback(path)
+            else button.set_label("▶")
         })
     })
 
     scale.connect("value-changed", function() {
         if (updating_scale || player == null || duration_ns <= 0) return
-        local pct = scale.get_value() / 100.0
+        local pct = get_scale().get_value() / 100.0
         local target_ns = (duration_ns * pct).tointeger()
         try {
             player.seek_simple(Gst.Format.time, Gst.SeekFlags.flush | Gst.SeekFlags.key_unit, target_ns)
@@ -204,7 +210,7 @@ function build_audio_player(url, filename, size_bytes, media) {
 
     mute_btn.connect("clicked", function() {
         muted = !muted
-        mute_btn.set_label(muted ? "🔇" : "🔊")
+        get_mute().set_label(muted ? "🔇" : "🔊")
         if (player != null) {
             try { player.set_property("mute", muted) } catch (e) {}
         }
@@ -247,6 +253,7 @@ function build_video_player(url, filename, size_bytes, media, parent_win) {
     container.set_size_request(380, -1)
 
     local active_video = null
+    local get_container = W.weak_object(container)
 
     local show_preview = function() {
         W.clear_box(container)
@@ -281,22 +288,25 @@ function build_video_player(url, filename, size_bytes, media, parent_win) {
         status_lbl.set_visible(false)
         container.append(status_lbl)
 
+        local get_play = W.weak_object(play_btn)
         play_btn.connect("clicked", function() {
-            play_btn.set_sensitive(false)
-            play_btn.set_label("⏳ Loading...")
+            get_play().set_sensitive(false)
+            get_play().set_label("⏳ Loading...")
             status_lbl.set_label("Buffering video to local cache...")
             status_lbl.set_visible(true)
 
             local ext = _ext_from_filename(filename, "mp4")
             media.download_file(url, ext, function(local_path, err) {
+                local target = get_container()
+                if (target == null) return
                 if (local_path == null) {
-                    play_btn.set_sensitive(true)
-                    play_btn.set_label("▶ Retry")
+                    get_play().set_sensitive(true)
+                    get_play().set_label("▶ Retry")
                     status_lbl.set_label("Failed to load video: " + (err != null ? err : "unknown error"))
                     return
                 }
 
-                W.clear_box(container)
+                W.clear_box(target)
 
                 local header = Gtk.Box.new(Gtk.Orientation.horizontal, 6)
                 local nlbl = W.make_label("🎬 " + (filename != null ? filename : "Video"), "embed-field-name", true)
@@ -313,13 +323,13 @@ function build_video_player(url, filename, size_bytes, media, parent_win) {
                     _open_video_theater(parent_win, local_path, filename)
                 })
                 header.append(popout_btn)
-                container.append(header)
+                target.append(header)
 
                 local video = Gtk.Video.new_for_filename(local_path)
                 video.set_size_request(420, 250)
                 video.set_autoplay(true)
                 active_video = video
-                container.append(video)
+                target.append(video)
             })
         })
     }

@@ -323,19 +323,24 @@ class MemberList {
         btn.set_child(hbox)
 
         local item_copy = item
+        local anchor = W.weak_object(btn)
         btn.connect("clicked", function() {
-            self._open_profile_popover(btn, item_copy.user, item_copy.member, gid)
+            self._open_profile_popover(anchor(), item_copy.user, item_copy.member, gid)
         })
         local click = Gtk.GestureClick.new()
         click.set_button(3)
         click.connect("pressed", function(n, x, y) {
             if (n != 1) return
             self.menu_guild = gid
-            self.menu = Menu.open(btn, self.state, self.media, self.actions, gid, item_copy.uid)
+            self.menu = Menu.open(anchor(), self.state, self.media, self.actions, gid, item_copy.uid)
             local current = self.menu
-            if (current != null) current.connect("closed", function() {
-                if (self.menu == current) self.menu = null
-            })
+            if (current != null) {
+                local closed = 0
+                closed = current.connect("closed", function() {
+                    current.disconnect(closed)
+                    if (self.menu == current) self.menu = null
+                })
+            }
         })
         btn.add_controller(click)
         return btn

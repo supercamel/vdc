@@ -803,17 +803,21 @@ class DiscordGateway {
             }
         }
 
-        if (found >= 0) {
-            msg.reactions[found].count <- msg.reactions[found].count + delta
-            if (is_me) msg.reactions[found].me <- (delta > 0)
-            if (msg.reactions[found].count <= 0) msg.reactions.remove(found)
-        } else if (delta > 0) {
-            msg.reactions.append({
-                count = 1,
-                me = is_me,
-                emoji = d.emoji,
-            })
+        if (found < 0) {
+            if (delta < 0) return
+            found = msg.reactions.len()
+            msg.reactions.append({count = 0, me = false, emoji = d.emoji})
         }
+        local reaction = msg.reactions[found]
+        local burst = d.get("burst", false) || d.get("type", 0) == 1
+        local kind = burst ? "burst" : "normal"
+        local counts = reaction.get("count_details", null)
+        if (counts == null) counts = {normal = reaction.count, burst = 0}
+        counts[kind] <- counts.get(kind, 0) + delta
+        reaction.count_details <- counts
+        reaction.count += delta
+        if (is_me) reaction[burst ? "me_burst" : "me"] <- (delta > 0)
+        if (reaction.count <= 0) msg.reactions.remove(found)
         state.bus.emit("message_updated", msg)
     }
 }

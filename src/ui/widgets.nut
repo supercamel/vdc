@@ -4,6 +4,7 @@ local Gtk   = import("Gtk", "4.0")
 local Gdk   = import("Gdk", "4.0")
 local GLib  = import("GLib")
 local Gio   = import("Gio")
+local GObject = import("GObject")
 local Pango = import("Pango")
 local MD    = import("../markdown.nut")
 
@@ -29,6 +30,16 @@ function render_batches(items, current, render, after = null) {
         return more
     }
     if (step()) sqgi.timeout_add(10, step)
+}
+
+// SQGI keeps signal closures alive until their GObject is destroyed. A
+// callback that captures its own widget (or an ancestor) prevents that.
+// BindingGroup.source is a weak GObject reference, independent of the
+// lifetime of the Squirrel wrapper. Resolve it only while handling the event.
+function weak_object(obj) {
+    local group = GObject.BindingGroup.new()
+    group.set_source(obj)
+    return @() group.source
 }
 
 function clear_box(box) {
@@ -293,6 +304,7 @@ function open_user_profile_popover(parent_widget, user, member, gid, state, medi
 return {
     QUICK_EMOJIS = QUICK_EMOJIS,
     render_batches = render_batches,
+    weak_object = weak_object,
     clear_box = clear_box,
     preview_text = preview_text,
     attach_popover = attach_popover,

@@ -8,6 +8,7 @@ local Emoji  = import("../emoji.nut")
 local MD     = import("../markdown.nut")
 local W      = import("widgets.nut")
 local MsgRow = import("message_row.nut")
+local Selection = import("chat_selection.nut")
 local PAGE_SIZE = 16
 
 class ChatView {
@@ -37,6 +38,8 @@ class ChatView {
     feed_generation = 0
     feed_channel = null
     feed_messages = null
+    feed_bodies = null
+    selection = null
     feed_first = 0
     feed_busy = false
     prepend_height = null
@@ -246,6 +249,8 @@ class ChatView {
         feed_wrap.append(feed_stack)
 
         scroll.set_child(feed_wrap)
+        feed_bodies = {}
+        selection = Selection.ChatSelection(this)
         local allocating = false
         scroll.get_vadjustment().connect("changed", function() {
             // Embeds and images may expand well after the initial render.
@@ -923,7 +928,7 @@ class ChatView {
             m.get("author", null) != null && prev.get("author", null) != null &&
             m.author.get("id", null) == prev.author.get("id", null) &&
             MD.get_unix_seconds(ts) - MD.get_unix_seconds(prior) < 300
-        local row = MsgRow.build_message_row(m, grouped, state, media, actions, parent_win)
+        local row = MsgRow.build_message_row(m, grouped, state, media, actions, parent_win, feed_bodies)
         if (prepend) msg_box.prepend(row)
         if (divider) {
             if (prepend) msg_box.prepend(_date_row(ts))
@@ -962,6 +967,7 @@ class ChatView {
     // Retain a few completed chats. Never keep a partial batch or a long
     // scrollback alive just because the user once visited that channel.
     function _switch_feed(cid) {
+        selection.clear()
         feed_generation++
         pin_bottom = true
         prepend_height = null
@@ -976,13 +982,14 @@ class ChatView {
             }
         }
         if (keep) {
-            recent_feeds.append({cid=feed_channel, box=old, messages=feed_messages, first=feed_first})
+            recent_feeds.append({cid=feed_channel, box=old, messages=feed_messages, first=feed_first, bodies=feed_bodies})
             if (recent_feeds.len() > 3) feed_stack.remove(recent_feeds.remove(0).box)
         }
         feed_channel = cid
         feed_busy = false
         feed_first = cached != null ? cached.first : 0
         feed_messages = cached != null ? cached.messages : null
+        feed_bodies = cached != null ? cached.bodies : {}
         msg_box = cached != null ? cached.box : Gtk.Box.new(Gtk.Orientation.vertical, 0)
         if (cached == null) feed_stack.add_child(msg_box)
         feed_stack.set_visible_child(msg_box)
@@ -1026,6 +1033,8 @@ class ChatView {
         prepend_height = scroll.get_vadjustment().get_upper()
         // The former first message may now belong to a group above it.
         // Replace its standalone header and date divider at the page boundary.
+        local id = feed_messages[feed_first].id
+        if (id in feed_bodies) delete feed_bodies[id]
         if (MD.get_date_key(feed_messages[feed_first].get("timestamp", null)) != "")
             msg_box.remove(msg_box.get_first_child())
         msg_box.remove(msg_box.get_first_child())
@@ -1086,6 +1095,8 @@ class ChatView {
         feed_first = msgs.len()
         pin_bottom = scroll_to_bottom
         prepend_height = null
+        selection.clear()
+        feed_bodies = {}
         W.clear_box(msg_box)
         if (msgs.len() == 0) {
             local text = cid == null ? "Select a channel or Direct Message to start chatting." : "No messages yet. Say hello!"

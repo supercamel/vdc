@@ -7,16 +7,26 @@ local Soup = import("Soup", "3.0")
 local Config = import("config.nut")
 
 local CDN_BASE = "https://cdn.discordapp.com"
+local MAX_TEXTURES = 512
+local TEXTURE_BUDGET = 32 * 1024 * 1024
+
+// Estimate a decoded 8-bit RGBA frame, independent of compressed file size.
+function texture_cost(tex) {
+    return tex.get_width() * tex.get_height() * 4
+}
 
 class MediaCache {
     session = null
     textures = null    // url -> Gdk.Texture
+    texture_order = null  // least recently used first
+    texture_bytes = 0
     in_flight = null   // url -> array of callbacks
     file_in_flight = null // url -> array of callbacks
 
     constructor() {
         session = Soup.Session.new()
         textures = {}
+        texture_order = []
         in_flight = {}
         file_in_flight = {}
         Config.ensure_dirs()
@@ -118,12 +128,29 @@ class MediaCache {
         await destination.replace_contents_async(raw, null, false, Gio.FileCreateFlags.replace_destination, null)
     }
 
+    // A widget can keep displaying an evicted texture. The original file
+    // stays on disk for the viewer, Save As, and subsequent requests.
+    function _remember_texture(url, tex) {
+        local bytes = texture_cost(tex)
+        if (bytes > TEXTURE_BUDGET) return
+        while (texture_order.len() >= MAX_TEXTURES || texture_bytes + bytes > TEXTURE_BUDGET) {
+            local oldest = texture_order.remove(0)
+            texture_bytes -= texture_cost(textures[oldest])
+            delete textures[oldest]
+        }
+        textures[url] <- tex
+        texture_order.append(url)
+        texture_bytes += bytes
+    }
+
     function load_texture(url, callback) {
         if (url == null || url == "") {
             callback(null)
             return
         }
         if (url in textures) {
+            local index = texture_order.find(url)
+            if (index != null) texture_order.append(texture_order.remove(index))
             callback(textures[url])
             return
         }
@@ -172,7 +199,7 @@ class MediaCache {
                 } catch (e) {}
             }
 
-            self.textures[url] <- tex
+            self._remember_texture(url, tex)
             local cbs = self.in_flight[url]
             delete self.in_flight[url]
             foreach (cb in cbs) {

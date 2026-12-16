@@ -5,6 +5,7 @@ local Gtk = import("Gtk", "4.0")
 local Adw = import("Adw", "1")
 local Gio = import("Gio")
 local Gdk = import("Gdk", "4.0")
+local Pango = import("Pango")
 local Viewer = import("../src/ui/image_viewer.nut")
 local Icon = import("../src/app_icon.nut")
 local Voice = import("../src/voice.nut")
@@ -596,8 +597,69 @@ local steps = [
             count++
         }
         assert(count == 6)
+        state.relationships["811"] <- {type=2}
+        local rows = []
+        foreach (i, content in ["😸 **start**", "hidden text", "a <:PiWave:42> https://example.org",
+                                "line one\nend here"]) {
+            rows.insert(0, {id=(2100+i).tostring(), channel_id="810", guild_id="800", content=content,
+                author=i==1 ? {id="811", username="Blocked"} : state.me})
+        }
+        state.set_channel_messages("810", rows)
+        chat.refresh_messages(true)
+    },
+    function() {
+        // Drag between character boundaries in separate widgets in both directions.
+        local point = function(id, prefix) {
+            local body = chat.feed_bodies[id]
+            local rect = body.get_layout().index_to_pos(prefix.len())
+            local pos = body.get_layout_offsets()
+            return body.translate_coordinates(chat.scroll, pos[0] + rect.x.tofloat() / Pango.SCALE,
+                pos[1] + (rect.y + rect.height / 2).tofloat() / Pango.SCALE)
+        }
+        local start = point("2100", "😸 "), end = point("2103", "line one\nend")
+        local first = chat.feed_bodies["2100"]
+        local rich = chat.feed_bodies["2102"]
+        local buf = rich.get_buffer()
+        local click_away = function() { chat.selection.click.emit("pressed", 1, 0.0, 0.0) }
+        local escape = function() { return chat.selection.keys.emit("key-pressed", Gdk.KEY_Escape, 9, 0) }
+
+        // A single message uses GTK's selection, with no feed highlights.
+        first.grab_focus()
+        first.select_region(2, 5)
+        click_away()
+        local bounds = first.get_selection_bounds()
+        assert(bounds[0] == bounds[1])
+        first.select_region(2, 5)
+        assert(escape())
+        bounds = first.get_selection_bounds()
+        assert(bounds[0] == bounds[1] && !escape())
+        rich.grab_focus()
+        buf.select_range(buf.get_start_iter(), buf.get_end_iter())
+        click_away()
+        assert(!buf.get_has_selection())
+        buf.select_range(buf.get_start_iter(), buf.get_end_iter())
+        assert(escape() && !buf.get_has_selection())
+
+        local select = function(a, b) {
+            local drag = chat.selection.drag
+            drag.emit("drag-begin", a[0], a[1])
+            drag.emit("drag-update", b[0]-a[0], b[1]-a[1])
+            drag.emit("drag-end", b[0]-a[0], b[1]-a[1])
+        }
+        local expected = "start\na :PiWave: https://example.org\nline one\nend"
+        select(start, end)
+        assert(chat.selection.text() == expected, chat.selection.text())
+        click_away()
+        assert(first.get_attributes() == null && !chat.selection.selected.len())
+        select(start, end)
+        assert(escape() && !chat.selection.selected.len())
+        select(end, start)
+        assert(chat.selection.text() == expected)
+        assert(first.get_attributes() != null)
         state.select_guild("100")
         state.select_channel("300")
+        assert(first.get_attributes() == null && !chat.selection.selected.len())
+        delete state.relationships["811"]
     },
     function() {
         assert(chat.msg_box.get_first_child().has_css_class("test-retained"))

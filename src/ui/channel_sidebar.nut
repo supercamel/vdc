@@ -301,9 +301,11 @@ class ChannelSidebar {
         source.set_actions(Gdk.DragAction.move)
         source.set_content(Gdk.ContentProvider.new_for_bytes(CHANNEL_MIME, GLib.Bytes.new(cid)))
         local self = this
+        local get_source = W.weak_object(source)
         source.connect("drag-begin", function(drag) {
             self.dragged_channel = cid
-            source.set_icon(Gtk.WidgetPaintable.new(btn), 12, 12)
+            local controller = get_source()
+            controller.set_icon(Gtk.WidgetPaintable.new(controller.get_widget()), 12, 12)
         })
         source.connect("drag-end", function(drag, deleted) {
             self.dragged_channel = null
@@ -325,17 +327,18 @@ class ChannelSidebar {
         local target = Gtk.DropTargetAsync.new(null, Gdk.DragAction.move)
         target.set_formats(Gdk.ContentFormats.new([CHANNEL_MIME]))
         local self = this
+        local get_row = W.weak_object(row)
         target.connect("accept", function(drop) {
             return drop.get_drag() != null && self._can_drop(gid, cat_id)
         })
         target.connect("drag-enter", function(drop, x, y) {
-            row.add_css_class("category-drop")
+            get_row().add_css_class("category-drop")
             return Gdk.DragAction.move
         })
         target.connect("drag-motion", function(drop, x, y) { return Gdk.DragAction.move })
-        target.connect("drag-leave", function(drop) { row.remove_css_class("category-drop") })
+        target.connect("drag-leave", function(drop) { get_row().remove_css_class("category-drop") })
         target.connect("drop", function(drop, x, y) {
-            row.remove_css_class("category-drop")
+            get_row().remove_css_class("category-drop")
             if (!self._can_drop(gid, cat_id)) return false
             local cid = self.dragged_channel
             drop.finish(Gdk.DragAction.move)
@@ -367,6 +370,7 @@ class ChannelSidebar {
             row.append(add)
 
             local menu = Gtk.GestureClick.new()
+            local anchor = W.weak_object(toggle)
             menu.set_button(3)
             menu.connect("pressed", function(n, x, y) {
                 local pop = Gtk.Popover.new()
@@ -386,7 +390,7 @@ class ChannelSidebar {
                 })
                 box.append(edit)
                 pop.set_child(box)
-                W.attach_popover(pop, toggle)
+                W.attach_popover(pop, anchor())
                 pop.popup()
             })
             toggle.add_controller(menu)
@@ -473,11 +477,12 @@ class ChannelSidebar {
             // A group DM has no single recipient to target with personal actions.
             if (ch.get("type", null) == 1 && recipient != null && "id" in recipient) {
                 local uid = recipient.id.tostring()
+                local anchor = W.weak_object(btn)
                 local click = Gtk.GestureClick.new()
                 click.set_button(3)
                 click.connect("pressed", function(n, x, y) {
                     if (n != 1) return
-                    self.dm_menu = MemberMenu.open(btn, self.state, self.media, self.actions, null, uid, cid_copy)
+                    self.dm_menu = MemberMenu.open(anchor(), self.state, self.media, self.actions, null, uid, cid_copy)
                     if (self.dm_menu != null) self.dm_menu.connect("closed", function() { self.dm_menu = null })
                 })
                 btn.add_controller(click)
@@ -613,15 +618,16 @@ class ChannelSidebar {
 
         me_btn.set_child(hbox)
         local self = this
+        local anchor = W.weak_object(me_btn)
         me_btn.connect("clicked", function() {
-            self._open_status_popover(me_btn)
+            self._open_status_popover(anchor())
         })
         local context = Gtk.GestureClick.new()
         context.set_button(3)
         context.connect("pressed", function(n, x, y) {
             local gid = self.state.selected_guild_id
             if (n == 1 && gid != null && self.state.me != null)
-                MemberMenu.open(me_btn, self.state, self.media, self.actions, gid, self.state.me.id.tostring())
+                MemberMenu.open(anchor(), self.state, self.media, self.actions, gid, self.state.me.id.tostring())
         })
         me_btn.add_controller(context)
         user_panel.append(me_btn)

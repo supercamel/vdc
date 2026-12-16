@@ -99,6 +99,27 @@ function rich_text(markup, images, media, size) {
     return view
 }
 
+// A child anchor occupies one character in the buffer. Restore its visible
+// link or emoji name instead of copying an object replacement character.
+function selected_text(view, start, end) {
+    local buf = view.get_buffer()
+    local text = buf.get_slice(buf.get_iter_at_offset(start), buf.get_iter_at_offset(end), false)
+    local marker = "\uFFFC"
+    local parts = [], pos = 0
+    for (local at = text.find(marker); at != null; at = text.find(marker, pos)) {
+        local prefix = text.slice(pos, at)
+        parts.append(prefix)
+        start += GLib.utf8_strlen(prefix, -1)
+        local child = buf.get_iter_at_offset(start).get_child_anchor().get_widgets()[0]
+        local name = child.get_tooltip_text()
+        parts.append(name != null ? name : child.get_text())
+        start++
+        pos = at + marker.len()
+    }
+    parts.append(text.slice(pos))
+    return parts.join("")
+}
+
 function body(text, state, gid, media, css = "msg-body", edited = false, max_chars = null) {
     local images = []
     local markup = MD.discord_to_pango(text, state, gid, images)
@@ -121,4 +142,4 @@ function body(text, state, gid, media, css = "msg-body", edited = false, max_cha
     return widget
 }
 
-return {icon=icon, body=body}
+return {icon=icon, body=body, selected_text=selected_text}

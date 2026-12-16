@@ -37,6 +37,14 @@ official Discord client. Signing in there does not sign you in to VDC.
 Sending a message converts common faces like `;)` and `:D` to 😉 and 😃.
 Use `\;)` to send a literal wink. Inline and fenced code keep the original text.
 
+### Copying a conversation
+
+Drag from the text in one message into another, then press **Ctrl+C** or
+right-click the selection and choose **Copy**. Hold the pointer near the top
+or bottom of the chat to scroll while selecting. VDC copies the selected text
+in reading order, with a new line between messages. Names, timestamps and
+hidden messages stay out of the copy.
+
 ### System tray
 
 The yellow V icon in the system tray offers **Show VDC**,
@@ -47,6 +55,11 @@ window exits normally.
 
 Windows uses its notification area. On Linux, the icon appears if your desktop
 supports StatusNotifier icons.
+
+The Linux AppImage also adds a VDC launcher and icon to your user account
+so the desktop can show the yellow V in the dock. GNOME may take a few
+seconds to refresh it on first launch. If you move or rename the AppImage,
+run it once from its new location to update the launcher.
 
 ### Viewing and saving pictures
 
@@ -202,3 +215,9 @@ such as `:PES_Hypers:` resolves when the server has that emoji. Messages,
 embeds and reactions display static and animated custom emoji by ID. The bundled
 [emoji list and license](src/emoji_data.nut) use Unicode Emoji 15.1 data with
 normalized English names and separate skin tone variants omitted.
+
+## Reactions
+
+Hover over a reaction emoji or its count below a message to see who reacted.
+VDC shows up to ten names and a count of any remaining reactions. Click the
+reaction to add or remove your own.

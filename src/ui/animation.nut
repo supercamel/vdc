@@ -1,5 +1,6 @@
 // Share the same frame clock logic across custom emoji, GIF tiles and the viewer.
 local Gdk = import("Gdk", "4.0")
+local W = import("widgets.nut")
 
 function start(widget, animation, picture = true) {
     local iter = animation.get_iter(null)
@@ -25,7 +26,8 @@ function start(widget, animation, picture = true) {
 
 function animate(widget, animation, picture = false) {
     local stop = null
-    local play = function() { if (stop == null) stop = start(widget, animation, picture) }
+    local target = W.weak_object(widget)
+    local play = function() { if (stop == null) stop = start(target(), animation, picture) }
     widget.connect("map", play)
     widget.connect("unmap", function() {
         if (stop != null) stop()

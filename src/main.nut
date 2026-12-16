@@ -11,6 +11,9 @@ local Gst = import("Gst")
 
 GLib.set_prgname(Icon.APP_ID)
 GLib.set_application_name("VDC")
+// A development launch should never dispatch to or replace an installed AppImage.
+local dev = GLib.getenv("VDC_DEV") == "1" || GLib.getenv("PISSCHORD_DEV") == "1"
+if (!dev) Icon.install_appimage_entry()
 Gst.init(null)
 
 local Config         = import("config.nut")
@@ -41,8 +44,6 @@ local MemberListMod  = import("ui/member_list.nut")
 local Dialogs        = import("ui/dialogs.nut")
 local Layout         = import("ui/layout.nut")
 
-// A development launch should never dispatch to an older running AppImage.
-local dev = GLib.getenv("VDC_DEV") == "1" || GLib.getenv("PISSCHORD_DEV") == "1"
 local app = Adw.Application.new(Icon.APP_ID, dev ? Gio.ApplicationFlags.non_unique : 0)
 
 local main_window = null
@@ -615,6 +616,12 @@ app.connect("activate", function() {
         task().catch(function(e) {
             show_banner("Failed to delete message: " + e, "error")
         })
+    }
+
+    actions.fetch_reaction_users <- function(msg, emoji_api, reaction, limit, done) {
+        if (state.mode != "connected") { done(null); return }
+        rest.get_reaction_users(msg.channel_id, msg.id, emoji_api, reaction, limit)
+            .then(done).catch(function(e) { done(null) })
     }
 
     actions.toggle_reaction <- function(msg, emoji_api, ename, eid, currently_reacted) {

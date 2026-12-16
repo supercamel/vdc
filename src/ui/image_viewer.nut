@@ -3,6 +3,7 @@ local Animation = import("animation.nut")
 local Gtk = import("Gtk", "4.0")
 local Gdk = import("Gdk", "4.0")
 local GLib = import("GLib")
+local W = import("widgets.nut")
 
 function suggested_name(url, filename) {
     local name = filename
@@ -69,38 +70,46 @@ function open_viewer(parent, media, url, texture, filename = null, animation = n
     overlay.add_overlay(status)
 
     local enlarged = false
+    local get_window = W.weak_object(win)
+    local get_scroll = W.weak_object(scroll)
+    local get_picture = W.weak_object(pic)
+    local get_zoom = W.weak_object(zoom)
+    local get_save = W.weak_object(save)
     local toggle_zoom = function() {
+        local picture = get_picture()
         enlarged = !enlarged
         if (enlarged) {
-            local scale = (2.0 * scroll.get_width()) / texture.get_width()
-            local sy = (2.0 * scroll.get_height()) / texture.get_height()
+            local viewport = get_scroll()
+            local scale = (2.0 * viewport.get_width()) / texture.get_width()
+            local sy = (2.0 * viewport.get_height()) / texture.get_height()
             if (sy < scale) scale = sy
             if (scale < 1) scale = 1.0
-            pic.set_size_request((texture.get_width() * scale).tointeger(), (texture.get_height() * scale).tointeger())
-        } else pic.set_size_request(-1, -1)
-        pic.set_cursor_from_name(enlarged ? "zoom-out" : "zoom-in")
-        zoom.set_label(enlarged ? "Fit to screen" : "Zoom in")
+            picture.set_size_request((texture.get_width() * scale).tointeger(), (texture.get_height() * scale).tointeger())
+        } else picture.set_size_request(-1, -1)
+        picture.set_cursor_from_name(enlarged ? "zoom-out" : "zoom-in")
+        get_zoom().set_label(enlarged ? "Fit to screen" : "Zoom in")
     }
     local click = Gtk.GestureClick.new()
     click.set_button(1)
     click.connect("released", function(count, x, y) { if (count == 1) toggle_zoom() })
     pic.add_controller(click)
     zoom.connect("clicked", toggle_zoom)
-    close.connect("clicked", function() { win.close() })
+    close.connect("clicked", function() { get_window().close() })
 
     local save_as = function() {
-        if (!save.get_sensitive()) return
+        local button = get_save()
+        if (!button.get_sensitive()) return
         local dialog = Gtk.FileDialog.new()
         dialog.set_title("Save Image As")
         dialog.set_initial_name(name)
         status.set_visible(false)
-        save.set_sensitive(false)
-        dialog.save(win, null, function(source, result) {
+        button.set_sensitive(false)
+        dialog.save(get_window(), null, function(source, result) {
             local file = null
             try { file = source.save_finish(result) } catch (e) {}
-            if (file == null) { save.set_sensitive(true); return }
+            if (file == null) { button.set_sensitive(true); return }
             local done = function(message) {
-                save.set_sensitive(true)
+                button.set_sensitive(true)
                 status.set_label(message)
                 status.set_visible(true)
             }
@@ -114,7 +123,7 @@ function open_viewer(parent, media, url, texture, filename = null, animation = n
     save.connect("clicked", save_as)
     local keys = Gtk.EventControllerKey.new()
     keys.connect("key-pressed", function(key, code, mods) {
-        if (key == Gdk.KEY_Escape) { win.close(); return true }
+        if (key == Gdk.KEY_Escape) { get_window().close(); return true }
         if ((mods & Gdk.ModifierType.control_mask) && (key == Gdk.KEY_s || key == Gdk.KEY_S)) {
             save_as()
             return true

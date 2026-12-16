@@ -2,6 +2,7 @@
 
 local Gtk         = import("Gtk", "4.0")
 local Gdk         = import("Gdk", "4.0")
+local GLib        = import("GLib")
 local Pango       = import("Pango")
 local MD          = import("../markdown.nut")
 local W           = import("widgets.nut")
@@ -250,8 +251,9 @@ function make_action_bar(msg, is_me, actions) {
     react_btn.add_css_class("msg-action-btn")
     react_btn.set_tooltip_text("Add Reaction")
     local msg_copy = msg
+    local react_anchor = W.weak_object(react_btn)
     react_btn.connect("clicked", function() {
-        local pop = W.make_emoji_popover(react_btn, function(em) {
+        local pop = W.make_emoji_popover(react_anchor(), function(em) {
             actions.toggle_reaction(msg_copy, em, em, null, false)
         })
         pop.popup()
@@ -310,16 +312,19 @@ function make_action_bar(msg, is_me, actions) {
 // message selection, media and the composer untouched.
 function author_label(state, actions, msg, gid, uid) {
     local label = W.make_label("", "msg-author")
+    local get_label = W.weak_object(label)
     local name = null, color = null
     local refresh = function(changed_gid) {
         if (changed_gid != gid) return
+        local target = get_label()
+        if (target == null) return
         local next_name = state.get_display_name(uid, gid)
         local next_color = state.get_role_color_hex(uid, gid)
         if (name == next_name && color == next_color) return
         name = next_name
         color = next_color
-        if (color == null) label.set_text(name)
-        else label.set_markup("<span foreground=\"" + color + "\">" + MD.escape_markup(name) + "</span>")
+        if (color == null) target.set_text(name)
+        else target.set_markup("<span foreground=\"" + color + "\">" + MD.escape_markup(name) + "</span>")
     }
     refresh(gid)
     if (gid == null) return label
@@ -338,7 +343,84 @@ function author_label(state, actions, msg, gid, uid) {
     return label
 }
 
-function visible_message_row(msg, grouped, state, media, actions, parent_win) {
+local REACTION_NAME_LIMIT = 10
+
+function reaction_names(users, count, state, gid) {
+    if (typeof(users) != "array") return null
+    local names = [], seen = {}
+    foreach (user in users) {
+        if (typeof(user) != "table" || user.get("id", null) == null) continue
+        local uid = user.id.tostring()
+        // Someone may have both a normal and a super reaction.
+        count--
+        if (uid in seen) continue
+        seen[uid] <- true
+        names.append(state.get_display_name(uid, gid, user))
+        if (names.len() == REACTION_NAME_LIMIT) break
+    }
+    if (!names.len()) return null
+    if (count > 0) names.append("+" + count + " more")
+    return names.join("\n")
+}
+
+function reaction_button(msg, reaction, state, gid, media, actions) {
+    local emoji = reaction.emoji
+    local name = emoji.get("name", null) != null ? emoji.name : "emoji"
+    local id = emoji.get("id", null)
+    local count = reaction.get("count", null) != null ? reaction.count : 1
+    local mine = reaction.get("me", false) == true
+    local emoji_api = id != null ? name + ":" + id : name
+    local pill = Gtk.Button.new()
+    if (id != null) {
+        local content = Gtk.Box.new(Gtk.Orientation.horizontal, 4)
+        local icon = Inline.icon(media, {id=id, name=name, animated=emoji.get("animated", false)}, 18)
+        // Let the whole button, including the custom image, share one tooltip.
+        icon.set_tooltip_text(null)
+        content.append(icon)
+        content.append(Gtk.Label.new(count.tostring()))
+        pill.set_child(content)
+    } else pill.set_label(name + " " + count)
+    pill.add_css_class("reaction-pill")
+    if (mine) pill.add_css_class("reacted")
+    pill.connect("clicked", function() {
+        actions.toggle_reaction(msg, emoji_api, name, id, mine)
+    })
+
+    local motion = Gtk.EventControllerMotion.new()
+    local get_pill = W.weak_object(pill)
+    local timer = 0, loading = false, expires = 0
+    local heading = "Reacted with " + (id != null ? ":" + name + ":" : name) + "\n"
+    local show_names = function(users) {
+        loading = false
+        local target = get_pill()
+        if (target == null || !target.get_mapped()) return
+        local names = reaction_names(users, count, state, gid)
+        // Reaction changes rebuild the row and discard this button's cache.
+        if (names != null) expires = GLib.get_monotonic_time() + 30000000
+        target.set_tooltip_text(heading + (names != null ? names : "Couldn't load names"))
+    }
+    // Don't request names while the pointer is passing across a row of emoji.
+    motion.connect("enter", function(x, y) {
+        if (timer || loading || GLib.get_monotonic_time() < expires) return
+        get_pill().set_tooltip_text(heading + "Loading…")
+        timer = sqgi.timeout_add(180, function() {
+            timer = 0
+            loading = true
+            actions.fetch_reaction_users(msg, emoji_api, reaction, REACTION_NAME_LIMIT, show_names)
+            return false
+        })
+    })
+    local cancel = function() {
+        if (timer) sqgi.source_remove(timer)
+        timer = 0
+    }
+    motion.connect("leave", cancel)
+    pill.connect("unmap", cancel)
+    pill.add_controller(motion)
+    return pill
+}
+
+function visible_message_row(msg, grouped, state, media, actions, parent_win, bodies) {
     local overlay = Gtk.Overlay.new()
     local outer = Gtk.Box.new(Gtk.Orientation.vertical, 2)
     outer.add_css_class("msg-row")
@@ -394,10 +476,9 @@ function visible_message_row(msg, grouped, state, media, actions, parent_win) {
         av_btn.set_valign(Gtk.Align.start)
         local av = W.make_avatar(media, author, state.config.compact_mode ? 28 : 40, null)
         av_btn.set_child(av)
-        local author_copy = author
-        local gid_copy = guild_id
+        local avatar_anchor = W.weak_object(av_btn)
         av_btn.connect("clicked", function() {
-            W.open_user_profile_popover(av_btn, author_copy, null, gid_copy, state, media, actions)
+            W.open_user_profile_popover(avatar_anchor(), author, null, guild_id, state, media, actions)
         })
         row.attach(av_btn, 0, 0, 1, 1)
     } else {
@@ -420,10 +501,9 @@ function visible_message_row(msg, grouped, state, media, actions, parent_win) {
         name_btn.add_css_class("icon-btn")
         name_btn.set_valign(Gtk.Align.center)
         name_btn.set_child(author_label(state, actions, msg, guild_id, author_id))
-        local author_copy2 = author
-        local gid_copy2 = guild_id
+        local name_anchor = W.weak_object(name_btn)
         name_btn.connect("clicked", function() {
-            W.open_user_profile_popover(name_btn, author_copy2, null, gid_copy2, state, media, actions)
+            W.open_user_profile_popover(name_anchor(), author, null, guild_id, state, media, actions)
         })
         hbox.append(name_btn)
 
@@ -451,7 +531,9 @@ function visible_message_row(msg, grouped, state, media, actions, parent_win) {
     local body_text = ("content" in msg && msg.content != null) ? msg.content : ""
     if (body_text.len() > 0) {
         local edited = msg.get("edited_timestamp", null)
-        content_col.append(Inline.body(body_text, state, guild_id, media, "msg-body", edited != null && edited != ""))
+        local body = Inline.body(body_text, state, guild_id, media, "msg-body", edited != null && edited != "")
+        content_col.append(body)
+        bodies[msg.id] <- body
     }
 
     // Attachments
@@ -480,34 +562,13 @@ function visible_message_row(msg, grouped, state, media, actions, parent_win) {
 
         local rrow = null
         foreach (idx, r in msg.reactions) {
-            if (idx % 8 == 0) {
+            if (typeof(r) != "table" || typeof(r.get("emoji", null)) != "table") continue
+            if (rrow == null || idx % 8 == 0) {
                 rrow = Gtk.Box.new(Gtk.Orientation.horizontal, 4)
                 rrow.set_halign(Gtk.Align.start)
                 rwrap.append(rrow)
             }
-            local ename = (r != null && "emoji" in r && r.emoji != null && "name" in r.emoji) ? r.emoji.name : "👍"
-            local eid = (r != null && "emoji" in r && r.emoji != null && "id" in r.emoji) ? r.emoji.id : null
-            local cnt = ("count" in r && r.count != null) ? r.count : 1
-            local me_reacted = ("me" in r && r.me == true)
-
-            if (ename == null) ename = "emoji"
-            local pill = Gtk.Button.new()
-            if (eid != null) {
-                local content = Gtk.Box.new(Gtk.Orientation.horizontal, 4)
-                content.append(Inline.icon(media, {id=eid, name=ename, animated=r.emoji.get("animated", false)}, 18))
-                content.append(Gtk.Label.new(cnt.tostring()))
-                pill.set_child(content)
-            } else pill.set_label(ename + " " + cnt)
-            pill.add_css_class("reaction-pill")
-            if (me_reacted) pill.add_css_class("reacted")
-
-            local emoji_api = (eid != null) ? (ename + ":" + eid.tostring()) : ename
-            local msg_ref = msg
-            local reacted_copy = me_reacted
-            pill.connect("clicked", function() {
-                actions.toggle_reaction(msg_ref, emoji_api, ename, eid, reacted_copy)
-            })
-            rrow.append(pill)
+            rrow.append(reaction_button(msg, r, state, guild_id, media, actions))
         }
         content_col.append(rwrap)
     }
@@ -518,11 +579,12 @@ function visible_message_row(msg, grouped, state, media, actions, parent_win) {
 
     // Most rows are never hovered. Create their action buttons on first use.
     local action_bar = null
+    local get_overlay = W.weak_object(overlay)
     local motion = Gtk.EventControllerMotion.new()
     motion.connect("enter", function(x, y) {
         if (action_bar == null) {
             action_bar = make_action_bar(msg, is_me, actions)
-            overlay.add_overlay(action_bar)
+            get_overlay().add_overlay(action_bar)
         }
         action_bar.set_visible(true)
     })
@@ -532,17 +594,19 @@ function visible_message_row(msg, grouped, state, media, actions, parent_win) {
     return overlay
 }
 
-function build_message_row(msg, grouped, state, media, actions, parent_win) {
+function build_message_row(msg, grouped, state, media, actions, parent_win, bodies) {
     local uid = msg.get("author", null) != null ? msg.author.id.tostring() : null
     if (uid == null || !state.hidden_author(uid))
-        return visible_message_row(msg, grouped, state, media, actions, parent_win)
+        return visible_message_row(msg, grouped, state, media, actions, parent_win, bodies)
     local box = Gtk.Box.new(Gtk.Orientation.vertical, 0)
     local show = Gtk.Button.new_with_label(state.relationships[uid].get("type", 0) == 2 ?
         "Blocked message · Show" : "Ignored message · Show")
     show.add_css_class("channel-row")
+    local get_box = W.weak_object(box)
     show.connect("clicked", function() {
-        box.remove(show)
-        box.append(visible_message_row(msg, false, state, media, actions, parent_win))
+        local parent = get_box()
+        parent.remove(parent.get_first_child())
+        parent.append(visible_message_row(msg, false, state, media, actions, parent_win, bodies))
     })
     box.append(show)
     return box

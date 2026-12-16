@@ -170,13 +170,13 @@ class AppState {
         return rel.get("type", 0) == 2 || rel.get("user_ignored", false)
     }
 
-    function get_display_name(user_id, guild_id = null) {
+    function get_display_name(user_id, guild_id = null, user = null) {
         local id = user_id != null ? user_id.tostring() : ""
         if (guild_id != null && guild_id in members && id in members[guild_id]) {
             local m = members[guild_id][id]
             if ("nick" in m && m.nick != null && m.nick != "") return m.nick
         }
-        local u = get_user(id)
+        local u = user != null ? user : get_user(id)
         if (u != null) {
             if ("global_name" in u && u.global_name != null && u.global_name != "") return u.global_name
             if ("username" in u && u.username != null) return u.username

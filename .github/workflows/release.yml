@@ -71,7 +71,7 @@ jobs:
             libgdk-pixbuf-2.0-dev python3-cryptography python3-websockets python3-gi dbus-daemon \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gir1.2-adw-1 gir1.2-soup-3.0 gir1.2-gstreamer-1.0 gir1.2-gst-plugins-base-1.0 \
-            glib-networking librsvg2-common squashfs-tools \
+            glib-networking librsvg2-common squashfs-tools xvfb xauth \
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu qemu-user-static binfmt-support \
             gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 nsis
 
@@ -115,10 +115,11 @@ jobs:
           cp "dist-$PLATFORM-$ARCH/$OUTPUT" "artifacts/$ASSET"
           test -s "artifacts/$ASSET"
 
-      - name: Test packaged Linux media
+      - name: Test packaged Linux tray, launcher and media
         if: matrix.asset == 'VDC-x86_64.AppImage'
         working-directory: vdc
         run: |
+          /usr/bin/python3 -B tests/tray.py --appimage artifacts/VDC-x86_64.AppImage
           unset APPIMAGE_EXTRACT_AND_RUN
           artifacts/VDC-x86_64.AppImage --appimage-extract > /dev/null
           tests/package.sh "$PWD/squashfs-root"
