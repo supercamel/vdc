@@ -19,11 +19,14 @@ function default_config() {
         auth_type = "user", // "user" or "bot"
         save_token = true,
         theme = "catppuccin-frappe", // Gradience / Libadwaita theme id
+        chat_background = {image="", tile=false, opacity=20, texture="none", texture_opacity=12},
         compact_mode = false,
         layout = "official",
         show_members = true,
         notifications = true,
         close_to_tray = false,
+        draft_translation = {source="auto", target="en"},
+        message_translation = {source="auto", target="en"},
         input_device = "",
         input_gain = 100,
         push_to_talk = false,

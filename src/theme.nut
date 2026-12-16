@@ -61,6 +61,11 @@ local LAYOUT_CSS =
     ".icon-btn.active { background-color: alpha(@accent_bg_color, 0.22); }\n" +
 
     ".chat-area { background-color: @view_bg_color; }\n" +
+    ".background-preview { background-color: @view_bg_color; border-radius: 10px; }\n" +
+    ".texture-dots { background-image: radial-gradient(circle, @window_fg_color 1px, transparent 1.5px); background-size: 18px 18px; }\n" +
+    ".texture-grid { background-image: linear-gradient(@window_fg_color 1px, transparent 1px), linear-gradient(to right, @window_fg_color 1px, transparent 1px); background-size: 28px 28px; }\n" +
+    ".texture-diagonal { background-image: repeating-linear-gradient(135deg, @window_fg_color 0, @window_fg_color 1px, transparent 1px, transparent 10px); }\n" +
+    ".texture-weave { background-image: linear-gradient(45deg, transparent 45%, @window_fg_color 45%, @window_fg_color 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, @window_fg_color 45%, @window_fg_color 55%, transparent 55%); background-size: 12px 12px; }\n" +
     ".chat-header { background-color: @headerbar_bg_color; border-bottom: 1px solid alpha(@window_fg_color, 0.08); padding: 8px 16px; min-height: 48px; }\n" +
     ".chat-header-title { font-weight: 700; font-size: 15px; }\n" +
     ".chat-header-topic { font-size: 12px; opacity: 0.72; }\n" +
@@ -83,6 +88,9 @@ local LAYOUT_CSS =
     ".msg-action-btn { background: transparent; background-image: none; box-shadow: none; border: none; border-radius: 6px; padding: 3px 7px; font-size: 12px; }\n" +
     ".msg-action-btn:hover { background-color: alpha(@window_fg_color, 0.10); }\n" +
     ".msg-action-btn.danger:hover { background-color: @destructive_bg_color; color: @destructive_fg_color; }\n" +
+    ".translation-bar { margin: 3px 0; padding: 3px 8px; border-left: 2px solid @accent_bg_color; background: alpha(@window_fg_color,0.04); border-radius: 0 7px 7px 0; }\n" +
+    ".translation-bar button { font-size: 12px; min-height: 22px; min-width: 16px; padding: 2px 6px; }\n" +
+    ".translation-bar button.flat { color: @accent_color; }\n" +
 
     ".embed-card { background-color: @card_bg_color; border: 1px solid alpha(@window_fg_color, 0.08); border-radius: 8px; border-left: 4px solid @accent_bg_color; padding: 10px 12px; margin-top: 4px; }\n" +
     ".embed-title { font-weight: 700; font-size: 14px; }\n" +

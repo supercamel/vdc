@@ -20,3 +20,10 @@ $output
 if ($LASTEXITCODE -ne 0 -or $output -notcontains 'Media package passed') {
     throw 'Installed media test failed'
 }
+$env:GTK_PATH = "$root\lib\gtk-4.0"
+$env:GSK_RENDERER = 'cairo'
+$output = & "$root\bin\sqgi.exe" "$PSScriptRoot\video.nut"
+$output
+if ($LASTEXITCODE -ne 0 -or $output -notcontains 'MP4 playback passed') {
+    throw 'Installed MP4 playback test failed'
+}

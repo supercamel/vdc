@@ -9,6 +9,8 @@ local MD     = import("../markdown.nut")
 local W      = import("widgets.nut")
 local MsgRow = import("message_row.nut")
 local Selection = import("chat_selection.nut")
+local TranslationBar = import("translation_bar.nut")
+local Background = import("background.nut")
 local PAGE_SIZE = 16
 
 class ChatView {
@@ -32,6 +34,7 @@ class ChatView {
 
     // Message feed widgets
     scroll = null
+    background = null
     feed_stack = null
     recent_feeds = null
     msg_box = null
@@ -60,6 +63,8 @@ class ChatView {
     attach_bar = null
     text_view = null
     text_buf = null
+    translate_btn = null
+    send_btn = null
     gif_btn = null
     gif_pop = null
     emoji_btn = null
@@ -92,11 +97,12 @@ class ChatView {
         _build_search_drawer()
 
         local self = this
-        local dismiss_gifs = function(_) {
+        local dismiss_tools = function(_) {
             if (self.gif_pop!=null) self.gif_pop.popdown()
+            TranslationBar.close(self.suggestions)
         }
-        state.bus.on("data_reset",dismiss_gifs)
-        state.bus.on("channel_selected", function(_) { dismiss_gifs(null); self.refresh_all(true) })
+        state.bus.on("data_reset", dismiss_tools)
+        state.bus.on("channel_selected", function(_) { dismiss_tools(null); self.refresh_all(true) })
         state.bus.on("permissions_updated", function(gid) {
             if (gid == self.state.selected_guild_id) self.refresh_header()
         })
@@ -280,7 +286,10 @@ class ChatView {
             self.follow_latest = adj.get_upper() - adj.get_page_size() - adj.get_value() <= 4
             if (!self.follow_latest && self.feed_first > 0 && adj.get_value() < 80) self._show_older()
         })
-        main_col.append(scroll)
+        background = Background.layers(state.config.get("chat_background", null))
+        background.root.add_overlay(scroll)
+        background.root.set_measure_overlay(scroll, true)
+        main_col.append(background.root)
 
         typing_lbl = W.make_label("", "typing-bar", true)
         typing_lbl.set_single_line_mode(true)
@@ -368,6 +377,7 @@ class ChatView {
                 return true
             }
             if (keyval == Gdk.KEY_Escape) {
+                if (TranslationBar.close(self.suggestions)) return true
                 self.actions.cancel_reply_or_edit()
                 return true
             }
@@ -379,8 +389,10 @@ class ChatView {
 
         // Trigger typing indicator and save the draft.
         text_buf.connect("changed", function() {
-            if (self.restoring_draft || self.state.selected_channel_id == null) return
+            TranslationBar.close(self.suggestions)
             local cur_text = self._get_composer_text()
+            self.translate_btn.set_visible(self.state.selected_channel_id != null && strip(cur_text) != "")
+            if (self.restoring_draft || self.state.selected_channel_id == null) return
             if (self.state.storage != null && self.state.editing_message == null) {
                 self.state.storage.save_draft(self.state.selected_channel_id, cur_text)
             }
@@ -394,6 +406,33 @@ class ChatView {
 
         tv_scroll.set_child(text_view)
         input_row.append(tv_scroll)
+
+        translate_btn = Gtk.Button.new_with_label("🌐")
+        translate_btn.add_css_class("icon-btn")
+        translate_btn.set_valign(Gtk.Align.center)
+        translate_btn.set_tooltip_text("Translate draft")
+        translate_btn.set_visible(false)
+        translate_btn.connect("clicked", function() {
+            self._hide_suggestions()
+            local cid = self.state.selected_channel_id, edit = self.state.editing_message
+            local read = function() {
+                if (self.state.selected_channel_id != cid || self.state.editing_message != edit) return null
+                return self._get_composer_text()
+            }
+            TranslationBar.toggle(self.suggestions, self.state.config, self.actions, read, function(text) {
+                // One undo restores the original draft. Use the normal change
+                // handler for storage and leave replies and attachments alone.
+                local buf = self.text_buf
+                buf.begin_user_action()
+                buf["delete"](buf.get_start_iter(), buf.get_end_iter())
+                buf.insert_at_cursor(text, -1)
+                buf.end_user_action()
+                self.text_view.grab_focus()
+            }, function(busy) {
+                self.send_btn.set_sensitive(!busy)
+            })
+        })
+        input_row.append(translate_btn)
 
         gif_btn = Gtk.Button.new_with_label("GIF")
         gif_btn.add_css_class("icon-btn")
@@ -428,7 +467,7 @@ class ChatView {
         })
         input_row.append(emoji_btn)
 
-        local send_btn = Gtk.Button.new_with_label("Send")
+        send_btn = Gtk.Button.new_with_label("Send")
         send_btn.add_css_class("primary-btn")
         send_btn.set_valign(Gtk.Align.center)
         send_btn.connect("clicked", function() { self._submit_composer() })
@@ -774,6 +813,7 @@ class ChatView {
     }
 
     function _submit_composer() {
+        if (!send_btn.get_sensitive()) return
         local content = _get_composer_text()
         // Trim trailing whitespace-only submissions unless files are attached
         local trimmed = strip(content)
@@ -879,6 +919,7 @@ class ChatView {
 
     function refresh_all(scroll_to_bottom = true) {
         gif_btn.set_sensitive(state.selected_channel_id != null)
+        translate_btn.set_visible(state.selected_channel_id != null && strip(_get_composer_text()) != "")
         _hide_suggestions()
         local cid = state.selected_channel_id
         refresh_header()

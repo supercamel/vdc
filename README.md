@@ -27,7 +27,7 @@ layout**. Your draft and current channel stay open.
 Sign in with your Discord email and password. VDC supports authenticator
 codes. See [sign-in help](docs/guide.md#signing-in) for current limitations.
 
-Version 0.1.2 bundles the media and tray components for both platforms.
+Version 0.1.3 bundles the media and tray components for both platforms.
 You can use voice and video without installing Python or a codec pack.
 [Upgrading from 0.1.0](docs/guide.md#voice-and-camera) keeps your settings.
 

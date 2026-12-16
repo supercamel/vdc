@@ -94,6 +94,8 @@ jobs:
           sqgicheck --summary src/main.nut src/workers/{voice,tray}.nut
           /usr/bin/python3 -B tests/voice_media.py
           SQGI_APP_SHARE=$PWD /usr/bin/python3 -B tests/tray.py
+          GTK_A11Y=none GSK_RENDERER=cairo xvfb-run -a sqgi tests/translation.nut
+          GTK_A11Y=none GSK_RENDERER=cairo xvfb-run -a sqgi tests/background.nut
           for test in tests/{gifs,members,permissions,roster,servers,voice}.nut; do
             sqgi "$test"
           done

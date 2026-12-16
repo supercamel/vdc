@@ -12,3 +12,4 @@ sed '/^exec .*main.cnut/,$d' "$app_dir/AppRun" > "$HOME/env.sh"
 source "$HOME/env.sh"
 "$app_dir/usr/bin/sqgi" tests/media.nut | tee "$HOME/test.log"
 grep -Fxq 'Media package passed' "$HOME/test.log"
+GTK_A11Y=none GSK_RENDERER=cairo xvfb-run -a "$app_dir/usr/bin/sqgi" tests/video.nut

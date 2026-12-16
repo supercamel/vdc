@@ -7,6 +7,7 @@ local DeleteServer = import("delete_server.nut")
 local ServerIcon = import("server_icon.nut")
 local W     = import("widgets.nut")
 local Theme = import("../theme.nut")
+local Background = import("background.nut")
 
 function open_settings_dialog(parent_win, state, actions) {
     local win = Gtk.Window.new()
@@ -98,6 +99,7 @@ function open_settings_dialog(parent_win, state, actions) {
         theme_flow.append(b)
     }
     box.append(theme_flow)
+    box.append(Background.settings(win, state, actions))
 
     local compact_chk = Gtk.CheckButton.new_with_label("Compact message avatars")
     compact_chk.set_active(state.config.compact_mode)

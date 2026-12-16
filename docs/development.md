@@ -26,7 +26,8 @@ sudo apt install build-essential cmake pkg-config gobject-introspection \
   libsodium-dev libportal-dev libgdk-pixbuf-2.0-dev libgstreamer1.0-dev \
   libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base \
   gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav \
-  gstreamer1.0-pulseaudio gstreamer1.0-pipewire
+  gstreamer1.0-pulseaudio gstreamer1.0-pipewire gstreamer1.0-gl \
+  libgtk-4-media-gstreamer
 ```
 
 SQGI runs the voice gateway, controls and tray workers. The C module in
@@ -65,13 +66,16 @@ sqgipkg3 build
 
 Run `./build-windows.sh` to create
 `dist-windows-x86_64/VDC-Setup.exe`. The Windows build also compiles the
-Opus and VP8 GStreamer plugins against the packaged SDK. The script filters
+Opus and VP8 GStreamer plugins against the packaged SDK. It builds GTK's
+GStreamer media backend from the checksum-pinned GTK 4.14.5 sources with
+a CPU video sink for the Windows SDK. The installer places the module in
+`lib/gtk-4.0/4.0.0/media` so GTK can discover it. The script filters
 unused Python DLLs and GStreamer debugger helpers from the generated NSIS
 file before the packager calculates the installer checksum.
 
 ### Releases
 
-Push a version tag such as `v0.1.2` matching the version in `sqgipkg.json`.
+Push a version tag such as `v0.1.3` matching the version in `sqgipkg.json`.
 The [release workflow](../.github/workflows/release.yml) builds both Linux
 AppImages and the Windows installer. It publishes them together after all
 three builds and the package tests pass. A manual run produces test artifacts without publishing.
@@ -99,8 +103,20 @@ sqgi tests/roster.nut
 sqgi tests/gifs.nut
 /usr/bin/python3 -B tests/tray.py
 sqgi tests/headless.nut
+GTK_A11Y=none GSK_RENDERER=cairo xvfb-run -a sqgi tests/video.nut
 sqgi tests/voice.nut
 /usr/bin/python3 -B tests/voice_media.py
+```
+
+The headless suite includes the background editor and offline translation
+tests. Both desktop package tests play an H.264 clip with silent AAC audio
+through the chat's Play button and check for rendered frames. To regenerate
+the test pattern in a fresh directory, run
+
+```bash
+ffmpeg -f lavfi -i 'testsrc2=size=96x64:rate=12:duration=3' \
+  -f lavfi -i 'anullsrc=r=44100:cl=mono' -shortest -c:v libx264 \
+  -crf 33 -pix_fmt yuv420p -c:a aac -movflags +faststart clip.mp4
 ```
 
 ## Static Analysis

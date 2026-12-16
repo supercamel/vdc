@@ -26,6 +26,7 @@ local Settings       = import("server_settings.nut")
 local W              = import("ui/widgets.nut")
 local Roster         = import("roster.nut")
 local Gifs           = import("gifs.nut")
+local Translation    = import("translation.nut")
 local Members        = import("member_actions.nut")
 local GatewayMod     = import("gateway.nut")
 local MediaMod       = import("media.nut")
@@ -285,6 +286,12 @@ app.connect("activate", function() {
         persist_config()
         Theme.apply_theme(theme_name)
         state.bus.emit("theme_changed", theme_name)
+    }
+
+    actions.set_chat_background <- function(background) {
+        state.config.chat_background <- background
+        chat_view.background.update(background)
+        persist_config()
     }
 
     actions.set_compact_mode <- function(enabled) {
@@ -547,6 +554,8 @@ app.connect("activate", function() {
         }
     }
 
+    actions.translate <- Translation.translate
+    actions.save_translation_languages <- function() { persist_config() }
     actions.save_gif_favorites <- function() { persist_config() }
     actions.related_gifs <- function(query, done) {
         if (state.mode != "connected") { done([]); return }

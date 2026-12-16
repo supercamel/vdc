@@ -6,6 +6,13 @@ local Gst  = import("Gst")
 local MD   = import("../markdown.nut")
 local W    = import("widgets.nut")
 
+// The Linux "bad" plugin set includes a GTK 3 sink. Loading it into GTK 4
+// registers conflicting widget types before GtkVideo can render a frame.
+if (Gst.is_initialized()) {
+    local legacy = Gst.ElementFactory.find("gtkwaylandsink")
+    if (legacy != null) legacy.set_rank(0)
+}
+
 function _ext_from_filename(fname, fallback) {
     if (fname == null) return fallback
     local low = fname.tolower()
@@ -223,25 +230,51 @@ function build_audio_player(url, filename, size_bytes, media) {
     return card
 }
 
+function video_view(path, inline) {
+    local box = Gtk.Box.new(Gtk.Orientation.vertical, 6)
+    local video = Gtk.Video.new_for_filename(path)
+    video.set_autoplay(true)
+    video.set_hexpand(true)
+    video.set_vexpand(true)
+    if (inline) video.set_size_request(420, 250)
+    box.append(video)
+    local stream = video.get_media_stream()
+    local get_stream = W.weak_object(stream)
+    local get_video = W.weak_object(video)
+    local status = W.make_label("Can’t play this video here. Try opening it in another player.", "chat-header-topic")
+    status.set_wrap(true)
+    status.set_max_width_chars(44)
+    box.append(status)
+    local check = function(...) {
+        local failed = get_stream().get_error() != null
+        status.set_visible(failed)
+        get_video().set_visible(!failed)
+    }
+    stream.connect("notify::error", check)
+    check()
+    box.connect("unmap", function() { stream.pause() })
+    return box
+}
+
+function open_button(path) {
+    local open = Gtk.Button.new_with_label("↗")
+    open.add_css_class("icon-btn")
+    open.set_tooltip_text("Open in external player")
+    open.connect("clicked", function() { W.open_uri(_file_uri(path)) })
+    return open
+}
+
 function _open_video_theater(parent_win, local_path, title) {
     local win = Gtk.Window.new()
     win.set_title(title != null ? title : "Video Player")
     win.set_default_size(900, 560)
     if (parent_win != null) win.set_transient_for(parent_win)
 
-    local video = Gtk.Video.new_for_filename(local_path)
-    video.set_autoplay(true)
-    video.set_hexpand(true)
-    video.set_vexpand(true)
-    win.set_child(video)
-
-    win.connect("close-request", function() {
-        local ms = video.get_media_stream()
-        if (ms != null) {
-            try { ms.pause() } catch (e) {}
-        }
-        return false
-    })
+    local view = video_view(local_path, false)
+    local open = open_button(local_path)
+    open.set_halign(Gtk.Align.end)
+    view.append(open)
+    win.set_child(view)
     win.present()
 }
 
@@ -252,7 +285,6 @@ function build_video_player(url, filename, size_bytes, media, parent_win) {
     container.set_halign(Gtk.Align.start)
     container.set_size_request(380, -1)
 
-    local active_video = null
     local get_container = W.weak_object(container)
 
     local show_preview = function() {
@@ -296,6 +328,8 @@ function build_video_player(url, filename, size_bytes, media, parent_win) {
             status_lbl.set_visible(true)
 
             local ext = _ext_from_filename(filename, "mp4")
+            // The local copy may be handed to the system's video player.
+            if (["mp4", "webm", "mov", "mkv", "m4v"].find(ext) == null) ext = "mp4"
             media.download_file(url, ext, function(local_path, err) {
                 local target = get_container()
                 if (target == null) return
@@ -313,35 +347,21 @@ function build_video_player(url, filename, size_bytes, media, parent_win) {
                 nlbl.set_hexpand(true)
                 header.append(nlbl)
 
+                local view = video_view(local_path, true)
+                local stream = view.get_first_child().get_media_stream()
                 local popout_btn = Gtk.Button.new_with_label("⛶ Theater")
                 popout_btn.add_css_class("msg-action-btn")
                 popout_btn.connect("clicked", function() {
-                    if (active_video != null) {
-                        local ms = active_video.get_media_stream()
-                        if (ms != null) try { ms.pause() } catch (e) {}
-                    }
+                    stream.pause()
                     _open_video_theater(parent_win, local_path, filename)
                 })
                 header.append(popout_btn)
+                header.append(open_button(local_path))
                 target.append(header)
-
-                local video = Gtk.Video.new_for_filename(local_path)
-                video.set_size_request(420, 250)
-                video.set_autoplay(true)
-                active_video = video
-                target.append(video)
+                target.append(view)
             })
         })
     }
-
-    container.connect("unmap", function() {
-        if (active_video != null) {
-            local ms = active_video.get_media_stream()
-            if (ms != null) {
-                try { ms.pause() } catch (e) {}
-            }
-        }
-    })
 
     show_preview()
     return container

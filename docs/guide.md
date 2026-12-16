@@ -22,6 +22,18 @@ the rest of the window beside one shared sidebar.
 
 ![VDC layout with sample conversations](vdc-layout.png)
 
+### Chat backgrounds
+
+Open **Settings → Appearance → Chat background** to preview changes in
+either layout. Choose a local image to fill the chat, or turn on **Tile**
+for a repeating pattern. VDC remembers the file location on this device.
+If you move the file, choose it again.
+
+You can add dots, a grid, diagonal stripes or a weave with or without an
+image. Adjust each layer’s opacity independently. Messages and controls
+stay fully opaque. To restore the plain background, choose **Remove image**
+and set **Texture** to **None**.
+
 ### Signing in
 
 The [sign-in screen](vdc-login.png) opens on **Email & Password**, including after **Switch
@@ -36,6 +48,21 @@ official Discord client. Signing in there does not sign you in to VDC.
 
 Sending a message converts common faces like `;)` and `:D` to 😉 and 😃.
 Use `\;)` to send a literal wink. Inline and fenced code keep the original text.
+
+### Translating a message
+
+While writing, click **🌐** beside your draft. To read a translation, hover
+over a message and click **🌐** in its action bar. Pick a source and target
+language, or leave the source on **Auto**. Type in either list to search.
+VDC remembers separate language pairs for writing and reading.
+
+Click **Translate via Google** to send that text to Google Translate. Opening
+the controls or typing a draft makes no translation request.
+
+- A translated draft stays in the editor for review. Press **Ctrl+Z** to
+  restore the original or **Send** when you're ready.
+- A received message keeps its original text. The translation appears below
+  it. Click the language pair to change it or **×** to hide the translation.
 
 ### Copying a conversation
 
@@ -67,6 +94,12 @@ Click an attachment or an embedded picture to open it fullscreen without a
 window border. Click the image to zoom, use **Fit to screen** to reset it,
 and press **Esc** to close. **Save As…** or **Ctrl+S** writes the original
 image file, including animation and metadata.
+
+### Playing a video
+
+Click **Play** on a video attachment to download it and watch it in the
+chat. **Theater** opens a larger player. If the video format isn't supported,
+use **↗** to open the downloaded copy with your system's video player.
 
 ### Voice and camera
 

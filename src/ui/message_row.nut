@@ -11,6 +11,7 @@ local MediaPlayer = import("media_player.nut")
 local GifView = import("gif_view.nut")
 local Viewer = import("image_viewer.nut")
 local Inline = import("inline_emoji.nut")
+local TranslationBar = import("translation_bar.nut")
 
 function build_embed_widget(embed, state, guild_id, media, parent_win) {
     local video = embed.get("video", null)
@@ -237,7 +238,7 @@ function build_attachment_widget(att, media, parent_win) {
     return card
 }
 
-function make_action_bar(msg, is_me, actions) {
+function make_action_bar(msg, is_me, actions, config, body) {
     // Floating hover action bar (top-right)
     local action_bar = Gtk.Box.new(Gtk.Orientation.horizontal, 2)
     action_bar.add_css_class("msg-actions")
@@ -283,6 +284,16 @@ function make_action_bar(msg, is_me, actions) {
         W.copy_to_clipboard(("content" in msg_copy && msg_copy.content != null) ? msg_copy.content : "")
     })
     action_bar.append(copy_btn)
+
+    if (body != null && strip(msg.content) != "") {
+        local translate = Gtk.Button.new_with_label("🌐")
+        translate.add_css_class("msg-action-btn")
+        translate.set_tooltip_text("Translate message")
+        translate.connect("clicked", function() {
+            TranslationBar.toggle(body, config, actions, @() msg_copy.content)
+        })
+        action_bar.append(translate)
+    }
 
     if (is_me) {
         local edit_btn = Gtk.Button.new_with_label("✎")
@@ -529,9 +540,10 @@ function visible_message_row(msg, grouped, state, media, actions, parent_win, bo
 
     // Message body text
     local body_text = ("content" in msg && msg.content != null) ? msg.content : ""
+    local body = null
     if (body_text.len() > 0) {
         local edited = msg.get("edited_timestamp", null)
-        local body = Inline.body(body_text, state, guild_id, media, "msg-body", edited != null && edited != "")
+        body = Inline.body(body_text, state, guild_id, media, "msg-body", edited != null && edited != "")
         content_col.append(body)
         bodies[msg.id] <- body
     }
@@ -583,7 +595,7 @@ function visible_message_row(msg, grouped, state, media, actions, parent_win, bo
     local motion = Gtk.EventControllerMotion.new()
     motion.connect("enter", function(x, y) {
         if (action_bar == null) {
-            action_bar = make_action_bar(msg, is_me, actions)
+            action_bar = make_action_bar(msg, is_me, actions, state.config, body)
             get_overlay().add_overlay(action_bar)
         }
         action_bar.set_visible(true)

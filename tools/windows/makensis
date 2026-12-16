@@ -4,6 +4,13 @@
 set -euo pipefail
 : "${VDC_MAKENSIS:?Use build-windows.sh}"
 if [[ $# == 1 && $1 == VDC.nsi ]]; then
+    # sqgipkg flattens native DLLs into bin. GTK discovers media backends
+    # under the versioned module directory relative to the install root.
+    sed -i '
+        /File "\/oname=libmedia-gstreamer.dll"/i\  SetOutPath "$INSTDIR\\lib\\gtk-4.0\\4.0.0\\media"
+        /Delete .*libmedia-gstreamer.dll/s/\\bin\\/\\lib\\gtk-4.0\\4.0.0\\media\\/
+        /RMDir "$INSTDIR\\lib"$/i\  RMDir "$INSTDIR\\lib\\gtk-4.0\\4.0.0\\media"\n  RMDir "$INSTDIR\\lib\\gtk-4.0\\4.0.0"\n  RMDir "$INSTDIR\\lib\\gtk-4.0"
+    ' "$1"
     sed -E -i '/^  (File |Delete ).*(python3[0-9]*\.dll|glib_gobject_helper\.py|gst_gdb\.py)"/d' "$1"
     if grep -Ei '^  File .*\.(py|pyc)"|^  File .*python[0-9]*\.dll"' "$1"; then
         echo 'Unexpected Python component in Windows installer' >&2
