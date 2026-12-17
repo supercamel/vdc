@@ -3,7 +3,7 @@
   "name": "VDC",
   "id": "org.vdc.client",
   "icon": "images/org.vdc.client.png",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "entry": "src/main.nut",
   "features": [
     "gtk4",

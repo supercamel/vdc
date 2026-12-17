@@ -223,7 +223,6 @@ class ChatView {
     function _build_feed() {
         scroll = Gtk.ScrolledWindow.new()
         scroll.set_policy(Gtk.PolicyType.never, Gtk.PolicyType.automatic)
-        scroll.set_vexpand(true)
         scroll.set_hexpand(true)
         scroll.set_min_content_height(260)
 
@@ -287,6 +286,8 @@ class ChatView {
             if (!self.follow_latest && self.feed_first > 0 && adj.get_value() < 80) self._show_older()
         })
         background = Background.layers(state.config.get("chat_background", null))
+        // GtkOverlay only inherits expansion from its main child (the image).
+        background.root.set_vexpand(true)
         background.root.add_overlay(scroll)
         background.root.set_measure_overlay(scroll, true)
         main_col.append(background.root)

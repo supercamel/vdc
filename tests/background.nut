@@ -41,6 +41,11 @@ local loop = GLib.MainLoop.new(null, false)
 function wait() {
     sqgi.timeout_add(100, function() { loop.quit(); return false })
     loop.run()
+    // The feed must fill the space above the composer as the editor changes height.
+    local composer = chat.main_col.get_last_child()
+    local available = chat.main_col.get_height() - chat.header.get_allocated_height()
+        - chat.typing_lbl.get_allocated_height() - composer.get_allocated_height()
+    assert(chat.scroll.get_height() == available, "Chat leaves unused space below the composer")
 }
 wait()
 local photo = chat.background.root.get_child(), texture = photo.get_next_sibling()
