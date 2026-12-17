@@ -75,7 +75,7 @@ file before the packager calculates the installer checksum.
 
 ### Releases
 
-Push a version tag such as `v0.1.4` matching the version in `sqgipkg.json`.
+Push a version tag such as `v0.1.5` matching the version in `sqgipkg.json`.
 The [release workflow](../.github/workflows/release.yml) builds both Linux
 AppImages and the Windows installer. It publishes them together after all
 three builds and the package tests pass. A manual run produces test artifacts without publishing.

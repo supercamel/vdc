@@ -5,7 +5,7 @@ local Gio  = import("Gio")
 local Soup = import("Soup", "3.0")
 
 local API_BASE = "https://discord.com/api/v10"
-local BOT_USER_AGENT  = "DiscordBot (https://github.com/supercamel/vdc, 0.1.4) VDC/0.1.4"
+local BOT_USER_AGENT  = "DiscordBot (https://github.com/supercamel/vdc, 0.1.5) VDC/0.1.5"
 local USER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 class DiscordRest {

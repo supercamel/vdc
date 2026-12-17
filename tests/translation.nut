@@ -3,6 +3,8 @@ local GLib = import("GLib")
 local Gtk = import("Gtk", "4.0")
 local Adw = import("Adw", "1")
 local Translation = import("../src/translation.nut")
+// Match startup order. The icon editor also defines a helper named prepare.
+import("../src/ui/server_icon.nut")
 local Chat = import("../src/ui/chat_view.nut")
 local Config = import("../src/config.nut")
 local Media = import("../src/media.nut")
@@ -35,15 +37,21 @@ local db = Storage.LocalStorage(":memory:")
 local state = State.AppState(Config.default_config(), db)
 Theme.apply_theme(state.config.theme)
 local requests = [], sent = null, fail = false
+// VDC passes the function to actions without its module as the receiver.
+local translate = Translation.translate
+local request = async function(query, source, target) {
+    requests.append([query, source, target])
+    await sqgi.sleep(15)
+    if (fail) throw "Offline"
+    if (target == "zh-TW") return {sentences=[{trans="你好 😸"}], src="en"}
+    return {sentences=[{trans="Hello <world>"}], src="es"}
+}
 local actions = {
     save_translation_languages = function() { db.save_settings(state.config) },
     send_typing = function() {},
     submit_message = function(text) { sent = text },
-    translate = async function(text, source, target) {
-        requests.append([text, source, target])
-        await sqgi.sleep(15)
-        if (fail) throw "Offline"
-        return target == "fr" ? {text="Salut 😸", source="en"} : {text="Hello <world>", source="es"}
+    translate = function(text, source, target) {
+        return translate(text, source, target, request)
     }
 }
 local win = Gtk.Window.new()
@@ -82,21 +90,22 @@ assert(chat.translate_btn.get_visible())
 state.replying_to = msg
 state.pending_files = ["example.txt"]
 local bar = draft()
-choose(bar.target, "French")
+choose(bar.target, "Chinese (Traditional)")
 assert(!requests.len() && bar.source.get_selected() == 0)
 bar.run.emit("clicked")
 assert(!chat.send_btn.get_sensitive())
 chat._submit_composer()
 wait()
 assert(chat.send_btn.get_sensitive())
-assert(requests[0].join("/") == "Hello 😸/auto/fr")
-assert(chat._get_composer_text() == "Salut 😸" && db.get_draft("10") == "Salut 😸")
+assert(requests.len() == 1, bar.output.get_text())
+assert(requests[0].join("/") == "Hello 😸/auto/zh-TW")
+assert(chat._get_composer_text() == "你好 😸" && db.get_draft("10") == "你好 😸")
 assert(sent == null && state.replying_to == msg && state.pending_files.len() == 1)
 assert(bar.panel.get_parent() == null)
 chat.text_buf.undo()
 assert(chat._get_composer_text() == "Hello 😸")
 bar = draft()
-assert(bar.target.get_selected_item().get_string() == "French")
+assert(bar.target.get_selected_item().get_string() == "Chinese (Traditional)")
 fail = true
 bar.run.emit("clicked")
 wait()
@@ -141,7 +150,7 @@ bar = open_bar(button, body)
 assert(bar.source.get_selected_item().get_string() == "Spanish")
 local saved = db.load_settings(Config.default_config())
 assert(saved.message_translation.source == "es" && saved.message_translation.target == "en")
-assert(saved.draft_translation.source == "auto" && saved.draft_translation.target == "fr")
+assert(saved.draft_translation.source == "auto" && saved.draft_translation.target == "zh-TW")
 choose(bar.source, "Auto")
 assert(db.load_settings(Config.default_config()).message_translation.source == "auto")
 local old = W.weak_object(bar.panel)

@@ -28,7 +28,7 @@ local languages = [
     ["yo","Yoruba"], ["zu","Zulu"]
 ]
 
-function language(code) {
+local function language(code) {
     if (code == "auto") return "Auto"
     foreach (entry in languages) if (entry[0] == code) return entry[1]
     return null
@@ -39,7 +39,7 @@ function language(code) {
 local token = regexp(@"`+|https?://[^\s<>]+|<[@#:ta/][^>\s]+>|[@#][\w.\-]+|:\w+:|\[\[[0-9]+\]\]")
 local marker = regexp(@"\[\[[0-9]+\]\]")
 
-function prepare(text) {
+local function prepare(text) {
     local parts = [], saved = {}, pos = 0, has_text = false
     while (pos < text.len()) {
         local m = token.search(text, pos)
@@ -61,7 +61,7 @@ function prepare(text) {
     return {query=parts.join(""), saved=saved}
 }
 
-function decode(data, saved) {
+local function decode(data, saved) {
     local bad = "Incomplete translation. Try again."
     if (typeof(data) != "table" || typeof(data.get("sentences", null)) != "array") throw bad
     local pieces = []
@@ -87,18 +87,14 @@ function decode(data, saved) {
     return {text=restored.join(""), source=data.get("src", null)}
 }
 
-async function translate(text, source, target) {
-    if (!language(source) || !language(target) || target == "auto" || source == target)
-        throw "Choose different languages."
-    if (GLib.utf8_strlen(text, -1) > 5000) throw "Translate up to 5,000 characters at a time."
-    local input = prepare(text)
+local google_request = async function(query, source, target) {
     local url = "https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&dj=1&sl=" +
         source + "&tl=" + target
     local session = Soup.Session.new()
     session.set_timeout(15)
     local msg = Soup.Message.new("POST", url)
     msg.set_flags(Soup.MessageFlags.no_redirect)
-    local form = "q=" + GLib.uri_escape_string(input.query, null, false)
+    local form = "q=" + GLib.uri_escape_string(query, null, false)
     msg.set_request_body_from_bytes("application/x-www-form-urlencoded", GLib.Bytes.new(form))
     local bytes = null
     try {
@@ -106,9 +102,16 @@ async function translate(text, source, target) {
     } catch (e) { throw "Couldn’t reach Google Translate. Check your connection." }
     if (msg.get_status() == 429) throw "Too many translations. Try again in a moment."
     if (msg.get_status() != 200) throw "Google Translate is unavailable. Try again later."
-    local data = null
-    try { data = sqgi.json.parse(bytes.get_data()) }
+    try { return sqgi.json.parse(bytes.get_data()) }
     catch (e) { throw "Couldn’t read the translation. Try again." }
+}
+
+async function translate(text, source, target, request = google_request) {
+    if (!language(source) || !language(target) || target == "auto" || source == target)
+        throw "Choose different languages."
+    if (GLib.utf8_strlen(text, -1) > 5000) throw "Translate up to 5,000 characters at a time."
+    local input = prepare(text)
+    local data = await request(input.query, source, target)
     return decode(data, input.saved)
 }
 
